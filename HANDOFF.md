@@ -186,7 +186,7 @@ cp -R /tmp/as-win/* ~/cat-pet/tools/extract-catcakes/app/tools/animestudio/Anime
 12. **macOS 未签名 App「已损坏」**：xattr -cr 解决，dmg 里带 修复安装.command
 13. **Electron file:// 下 fetch 自定义协议要额外权限**：registerSchemesAsPrivileged 必须加 `standard:true, supportFetchAPI:true, stream:true`（meow:// 只喂 <audio> 不需要；GLTFLoader 走 fetch 需要）
 14. **three.js 发光壳别在 traverse 回调里 add 子节点**：会壳套壳无限递归，先收集 mesh 再统一 add
-15. **本机代理会拦 jsdelivr**（SSL 自签）：npm 包资源走 npmmirror tgz
+15. **本机代理会拦 jsdelivr**（SSL 自签）：npm 包资源走 npmmirror tgz；**Steam++ 开启时 Apple Git 推 GitHub 会报 SSL self-signed（SecureTransport 不认它的证书链）——用 `GIT_SSL_BACKEND=openssl git push` 绕过（curl/openssl 路径是通的）**
 16. **桌宠 3D 定位别用「DOM 偏移 + CSS scale + setBounds」多层坐标链**（连续 4 轮修不好的血泪）：正确架构是 **canvas 铺满窗口 + 相机 fit 世界坐标包络 + 窗口=包络尺寸冻结**（pet3d.js computeEnvelope 角点法/fitCamera/layout）。2D 兜底模式仍走旧 scale 体系，applyZoom 按 pet3dOn() 分流
 17. **macOS setBounds 同改 y+height 会吞 y**：拆 setPosition + setSize；invoke 后立即 getBounds 返回 stale 值
 18. **AnimeStudio 的坑一箩筐**：GameObject 导出要 HasModel()（无网格跳过）；`--types` 会吞位置参数；GameObject/Animator 同列时 Animator 被压制（已补丁解除）；剪辑要显式注入（已补丁）；FilterValidator 会把文件路径当正则（新版 System.CommandLine，上游 master 已修）；详见上方「补丁清单」
