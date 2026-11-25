@@ -1,6 +1,6 @@
 # 桌宠猫猫糕 · 项目交接文档
 
-> 给新会话的 AI/开发者：读完这份文档即可无缝接手。最后更新：2026-10-12
+> 给新会话的 AI/开发者：读完这份文档即可无缝接手。最后更新：2026-11-25
 
 ## 项目是什么
 
@@ -54,7 +54,7 @@ cat-pet/
 
 - 版本号规则：X 大功能 / Y 小功能 / Z 修 bug；tag 为 vX.Y.Z。**例外：手机端 3D 化完成前，手机端（2D 线）单独走 2.x 编号，落地后回归同号**（README 已注明）
 - **项目根目录已迁至 ~/Projects/software/cat-pet，且已在 git 管理下**（main=源码、gh-pages=网页版、release/mobile-2.1.0=手机 2.1.0 发版分支）。推送/GitHub API 用钥匙串里存的 token（40 字符，git push 和 Releases API 均验证可用，不用再问用户要）
-- 当前 Release：**桌面端 v3.0.2**（2026-10-17）/ **手机端 v2.1.0**（2026-10-15）/ 网页版已部署 gh-pages v2.1.0
+- 当前 Release：**桌面端 v3.0.3**（2026-11-17：深度滑块步进 0.05→0.01，默认值 1.22 不在 0.05 网格上会被吸附）/ **手机端 v2.1.0**（2026-10-15）+ **v3.0.0-preview.1**（3D 预览，GitHub prerelease）/ 网页版已部署 gh-pages v2.1.0
 - **手机端 3D 化进行中（BlueStacks 模拟器验收已过，待真机复核）**：WebView（官方 webview_flutter）内嵌桌面 pet3d.js 全套渲染，2D 保留兜底；`mobile/assets/pet3d/`（pet_mobile.html + pet_mobile_glue.js + models(webp 皮肤)/vendor），同步脚本 `tools/sync-pet3d-mobile.sh`（改桌面渲染器后必跑）；预览包在 ~/Desktop/内测/桌宠猫猫糕-3D预览版.apk。**BlueStacks（Android 13, adb 开关需在模拟器设置里手动开）CDP 实测全绿**：3D 渲染观感与桌面端一致（官方卡通渲染+描边+影子）、点按动作+台词气泡、拖动旋转+视角持久化、picker 换猫即时生效、balanced 档 30fps 限帧、webview DevTools（adb forward localabstract:webview_devtools_remote_<pid>）可用。**注意：之前的预览包是坏的**（pet3d 资产没打进去，猫不显示只有影子——根因见坑 31），2026-10-20 已重打好包覆盖内测目录同名文件，群里若发过旧包需重发。PWA/iOS 网页版仍 2D；小组件（v2.1.0 原生代码未动）在 BlueStacks 桌面无法验证（定制桌面不支持），待真机/卓易通用户实测
 - **GitHub Issues 监听**：cron 任务每周一 9:57 检查（水位线 /tmp/cat-pet-issue-watch.txt），只在本会话存活时有效；新会话如需继续，按 HANDOFF 这段重挂即可
 - 内测包统一在 ~/Desktop/内测/；**bug 反馈在新会话修**
