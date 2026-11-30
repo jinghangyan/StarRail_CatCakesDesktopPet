@@ -990,16 +990,40 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     exprHold = hold ? exprPlayback : null;
     diag('expression.start', { clip: clip.name, duration: clip.duration, hold, tracks: clip.tracks.length });
   }
-  function setExpression(key) { playExpr(officialClips[key], true); }
+  function setExpression(key) { playExpr(key === 'Blink' ? getBlinkClip() : officialClips[key], true); }
   // 复位时恢复官方睁眼基准并交还 StandBy；DefaultEye 是空剪辑，不能用于复位。
   function clearExpression() { restoreExprPlayback('clear'); }
 
-  // 官方眨眼：每 3~7 秒播一次（表情层覆写；保持表情期间跳过）
+  let derivedBlinkClip = null;
+  function getBlinkClip() {
+    if (derivedBlinkClip) return derivedBlinkClip;
+    if (!officialClips.Blink || !officialClips.CloseEye) return officialClips.Blink;
+    const closeTracks = new Map(officialClips.CloseEye.tracks.map((track) => [track.name, track]));
+    const tracks = officialClips.Blink.tracks.map((openTrack) => {
+      const closeTrack = closeTracks.get(openTrack.name);
+      if (!closeTrack) return openTrack;
+      const open = Array.from(openTrack.createInterpolant().evaluate(0));
+      const close = Array.from(closeTrack.values);
+      const binding = new THREE.PropertyBinding(currentEntry.inner, openTrack.name);
+      binding.bind();
+      const pupilScale = /Eyelid_pupil_JNT$/.test(binding.node.name) && openTrack.name.endsWith('.scale');
+      const times = pupilScale ? [0, 0.01, 0.02, 0.09, 0.10, 0.12] : [0, 0.02, 0.09, 0.12];
+      const early = open.map((v, i) => pupilScale && i % 3 < 2 ? v * 0.1 : v);
+      const keyValues = pupilScale
+        ? [open, early, close, close, early, open]
+        : [open, close, close, open];
+      return new openTrack.constructor(openTrack.name, times, keyValues.flat());
+    });
+    derivedBlinkClip = new THREE.AnimationClip('Emo_RuanMadeCake_00_Ani_Blink_Close01', 0.12, tracks);
+    return derivedBlinkClip;
+  }
+
+  // 官方眨眼：每 3~7 秒播一次（打开/闭合采用官方姿势，瞳孔提前收起避免圆形眼球穿过眼睑）
   function scheduleBlink() {
     clearTimeout(blinkTimer);
     if (!mixer || !officialClips.Blink) return;
     blinkTimer = setTimeout(() => {
-      if (mixer && !document.hidden && !exprHold) playExpr(officialClips.Blink, false);
+      if (mixer && !document.hidden && !exprHold) playExpr(getBlinkClip(), false);
       scheduleBlink();
     }, 3000 + Math.random() * 4000);
   }
