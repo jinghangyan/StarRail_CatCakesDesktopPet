@@ -66,6 +66,16 @@ function createPetWindow() {
   petWin.setAlwaysOnTop(true, 'screen-saver');
   applyPrefs(readConfig());
   petWin.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  petWin.webContents.on('did-finish-load', () => diagMain('[webContents] did-finish-load'));
+  petWin.webContents.on('did-fail-load', (_e, code, desc, url, mainFrame) => {
+    diagMain(`[webContents] did-fail-load code=${code} desc=${desc} mainFrame=${mainFrame} url=${url}`);
+  });
+  petWin.webContents.on('render-process-gone', (_e, details) => diagMain(`[render-process-gone] ${JSON.stringify(details)}`));
+  petWin.webContents.on('unresponsive', () => diagMain('[webContents] unresponsive'));
+  petWin.webContents.on('responsive', () => diagMain('[webContents] responsive'));
+  petWin.webContents.on('console-message', (_e, level, message, line, sourceId) => {
+    if (level >= 2) diagMain(`[console] level=${level} ${message} @ ${sourceId}:${line}`);
+  });
 
   // 默认鼠标穿透（透明区域能点到下面的应用），
   // 渲染进程检测到悬停在猫猫糕本体上时会切回接收模式
@@ -267,6 +277,7 @@ ipcMain.handle('config:get', () => ({
 }));
 ipcMain.handle('config:set', (_e, patch) => {
   mergeConfig(patch);
+  diagMain(`[config] ${JSON.stringify(sanitizeExport(patch))}`);
   if (petWin && !petWin.isDestroyed()) petWin.webContents.send('config:changed');
   // 设置页开着时同步刷新（如 Shift+手势/双击改的视角要回显到滑块）
   if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('config:changed');
@@ -304,70 +315,118 @@ ipcMain.handle('win:get-bounds', () => {
 });
 // ---- 调试日志：写 userData/debug-shape.log，Windows 缩放屏坐标问题排障用 ----
 const DEBUG_LOG = path.join(app.getPath('userData'), 'debug-shape.log');
-function dlog(msg) {
+function appendLogCapped(file, line, max = 1024 * 1024, keep = 512 * 1024) {
   try {
-    if (fs.existsSync(DEBUG_LOG) && fs.statSync(DEBUG_LOG).size > 512 * 1024) {
-      fs.truncateSync(DEBUG_LOG, 256 * 1024); // 截头保留尾部
+    if (fs.existsSync(file) && fs.statSync(file).size > max) {
+      const fd = fs.openSync(file, 'r');
+      const size = fs.fstatSync(fd).size;
+      const buf = Buffer.alloc(keep);
+      fs.readSync(fd, buf, 0, buf.length, size - keep);
+      fs.closeSync(fd);
+      fs.writeFileSync(file, '…（仅保留尾部日志）…\n' + buf.toString('utf8'));
     }
-    fs.appendFileSync(DEBUG_LOG, new Date().toISOString() + ' ' + msg + '\n');
+    fs.appendFileSync(file, line + '\n');
   } catch { }
+}
+function dlog(msg) {
+  appendLogCapped(DEBUG_LOG, new Date().toISOString() + ' ' + String(msg));
 }
 ipcMain.on('debug:log', (_e, line) => dlog('[renderer] ' + String(line)));
 
 // ---- 诊断日志（设置页「记录诊断数据」开关）：写 userData/diag.log，一键导出发作者排障 ----
 const DIAG_LOG = path.join(app.getPath('userData'), 'diag.log');
+let diagSeq = 0;
+function diagSanitize(value, max = 4000) {
+  return String(value == null ? '' : value)
+    .replace(/https?:\/\/[^\s)"']+/gi, '<url>')
+    .replace(/\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b/g, '<email>')
+    .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, '<token>')
+    .replace(/((?:access|refresh|anon|api|session)?_?(?:token|key|secret|password)["']?\s*[:=]\s*["'])[^"']+/gi, '$1<redacted>')
+    .slice(0, max);
+}
 function diagWrite(msg) {
-  try {
-    if (fs.existsSync(DIAG_LOG) && fs.statSync(DIAG_LOG).size > 512 * 1024) {
-      fs.truncateSync(DIAG_LOG, 256 * 1024); // 截头保留尾部
-    }
-    fs.appendFileSync(DIAG_LOG, new Date().toISOString() + ' ' + msg + '\n');
-  } catch { }
+  const stamp = new Date().toISOString();
+  diagSeq += 1;
+  appendLogCapped(DIAG_LOG, `${stamp} #${diagSeq} ${diagSanitize(msg)}`);
+}
+function diagMain(msg) {
+  if (readConfig().diagLog) diagWrite('[main] ' + msg);
 }
 ipcMain.on('diag:log', (_e, line) => {
   if (!readConfig().diagLog) return; // 开关关着直接丢（渲染进程侧也会自检，双保险）
   diagWrite('[renderer] ' + String(line));
 });
+process.on('uncaughtExceptionMonitor', (err) => diagMain(`[uncaughtException] ${err.stack || err}`));
+app.on('child-process-gone', (_e, details) => diagMain(`[child-process-gone] ${JSON.stringify(details)}`));
+app.on('before-quit', () => diagMain('[lifecycle] before-quit'));
 
-// 导出诊断包：环境信息 + config(脱敏) + diag.log + debug-shape.log 合成单个文本文件
-ipcMain.handle('diag:export', async (e) => {
-  const { dialog } = require('electron');
-  const cfg = readConfig();
-  const sanitized = {};
-  for (const [k, v] of Object.entries(cfg)) {
-    if (/supabase|url|key|token|secret|password|session|email|qq/i.test(k)) continue; // 服务器配置/账号信息不进诊断包
-    sanitized[k] = v;
+function sanitizeExport(value, depth = 0) {
+  if (value == null || typeof value === 'boolean' || typeof value === 'number') return value;
+  if (typeof value === 'string') return diagSanitize(value, 1000);
+  if (depth >= 4) return '<depth-limited>';
+  if (Array.isArray(value)) return value.slice(0, 100).map((v) => sanitizeExport(v, depth + 1));
+  if (typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (/supabase|url|key|token|secret|password|session|email|qq|auth|cookie|custom|name|phrase|message|friend|group|user|meow/i.test(k)) continue;
+      out[k] = sanitizeExport(v, depth + 1);
+    }
+    return out;
   }
-  const readTail = (p, max = 256 * 1024) => {
-    try {
-      const s = fs.statSync(p);
-      const fd = fs.openSync(p, 'r');
-      const start = Math.max(0, s.size - max);
-      const buf = Buffer.alloc(Math.min(s.size, max));
-      fs.readSync(fd, buf, 0, buf.length, start);
-      fs.closeSync(fd);
-      return (start > 0 ? '…（前面截断）…\n' : '') + buf.toString('utf8');
-    } catch { return '（无）'; }
-  };
-  const pad = (t) => `----- ${t} `.padEnd(60, '-') + '\n';
-  const now = new Date();
-  const content =
-    '===== 桌宠猫猫糕诊断包 =====\n' +
-    `导出时间: ${now.toISOString()}\n` +
-    `版本: app ${app.getVersion()} / Electron ${process.versions.electron} / Chrome ${process.versions.chrome}\n` +
-    `平台: ${process.platform} ${process.arch} / OS ${require('os').release()}\n\n` +
-    pad('config.json（已脱敏）') + JSON.stringify(sanitized, null, 2) + '\n\n' +
-    pad('diag.log（诊断日志）') + readTail(DIAG_LOG) + '\n\n' +
-    pad('debug-shape.log（坐标/手势日志）') + readTail(DEBUG_LOG);
-  const stamp = now.toISOString().slice(0, 16).replace(/[-:T]/g, '');
-  const win = BrowserWindow.fromWebContents(e.sender);
-  const r = await dialog.showSaveDialog(win, {
-    title: '导出诊断包',
-    defaultPath: path.join(app.getPath('desktop'), `猫猫糕诊断包-${stamp}.txt`),
-  });
-  if (r.canceled || !r.filePath) return { ok: false, canceled: true };
-  fs.writeFileSync(r.filePath, content, 'utf8');
-  return { ok: true, path: r.filePath };
+  return String(value);
+}
+
+// 导出诊断包：环境/屏幕信息 + config(递归脱敏) + 主/渲染进程日志 + 坐标手势日志
+ipcMain.handle('diag:export', async (e) => {
+  try {
+    const { dialog, screen } = require('electron');
+    const os = require('os');
+    const cfg = readConfig();
+    const readTail = (p, max = 256 * 1024) => {
+      try {
+        const s = fs.statSync(p);
+        const fd = fs.openSync(p, 'r');
+        const start = Math.max(0, s.size - max);
+        const buf = Buffer.alloc(Math.min(s.size, max));
+        fs.readSync(fd, buf, 0, buf.length, start);
+        fs.closeSync(fd);
+        return (start > 0 ? '…（前面截断）…\n' : '') + diagSanitize(buf.toString('utf8'), max);
+      } catch { return '（无）'; }
+    };
+    const pad = (t) => `----- ${t} `.padEnd(60, '-') + '\n';
+    const now = new Date();
+    const displays = screen.getAllDisplays().map((d) => ({
+      id: d.id, scaleFactor: d.scaleFactor, bounds: d.bounds, workArea: d.workArea, rotation: d.rotation,
+    }));
+    const environment = {
+      app: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome,
+      node: process.versions.node, platform: process.platform, arch: process.arch, os: os.release(),
+      cpu: os.cpus()[0] && os.cpus()[0].model, cores: os.cpus().length,
+      totalMemoryMB: Math.round(os.totalmem() / 1048576), processUptimeSec: Math.round(process.uptime()),
+      displays,
+    };
+    const content =
+      '===== 桌宠猫猫糕诊断包 =====\n' +
+      `导出时间: ${now.toISOString()}\n` +
+      '隐私: 服务器配置、账号凭据、聊天内容、自定义名称/台词已排除\n\n' +
+      pad('运行环境') + JSON.stringify(environment, null, 2) + '\n\n' +
+      pad('config.json（已递归脱敏）') + JSON.stringify(sanitizeExport(cfg), null, 2) + '\n\n' +
+      pad('diag.log（主进程/渲染进程诊断日志）') + readTail(DIAG_LOG) + '\n\n' +
+      pad('debug-shape.log（坐标/手势日志）') + readTail(DEBUG_LOG);
+    const stamp = now.toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    const win = BrowserWindow.fromWebContents(e.sender);
+    const r = await dialog.showSaveDialog(win, {
+      title: '导出诊断包',
+      defaultPath: path.join(app.getPath('desktop'), `猫猫糕诊断包-${stamp}.txt`),
+    });
+    if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+    fs.writeFileSync(r.filePath, content, 'utf8');
+    diagMain(`[export] saved bytes=${Buffer.byteLength(content)}`);
+    return { ok: true, path: r.filePath };
+  } catch (err) {
+    diagMain(`[export] failed ${err.stack || err}`);
+    return { ok: false, error: diagSanitize(err.message || err, 200) };
+  }
 });
 
 // IPC：异形窗口——渲染进程只发「目标内容尺寸 {w,h}」（CSS px），
@@ -416,6 +475,7 @@ ipcMain.on('mouse:ignore', (_e, ignore) => {
 // IPC：偏好设置（开机自启 / 窗口置顶）
 ipcMain.on('prefs:set', (_e, prefs) => {
   const cfg = mergeConfig(prefs);
+  diagMain(`[prefs] ${JSON.stringify(sanitizeExport(prefs))}`);
   applyPrefs(cfg);
   // 通知宠物窗口偏好变了（如流光颜色）
   if (petWin && !petWin.isDestroyed()) petWin.webContents.send('prefs:changed', cfg);
@@ -533,6 +593,7 @@ app.on('second-instance', () => {
 });
 
 app.whenReady().then(() => {
+  diagMain(`[session] start app=${app.getVersion()} electron=${process.versions.electron} platform=${process.platform}/${process.arch}`);
   protocol.handle('meow', (request) => {
     // 只允许取 userData 根目录下的文件名，防目录穿越
     const name = path.basename(decodeURIComponent(request.url.slice('meow://'.length)));

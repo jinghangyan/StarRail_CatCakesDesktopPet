@@ -17,7 +17,7 @@
 - 托管：GitHub Releases（安装包）+ GitHub Pages / Cloudflare Pages（网页版）
 - 解包工具链：AnimeStudio（上游 master + 自维护补丁，见下）+ FBX2glTF，打成一个 Windows GUI exe 由有 PC 版星铁的朋友执行
 
-## 目录结构（项目根：~/cat-pet）
+## 目录结构（项目根：~/Projects/software/cat-pet）
 
 ```
 cat-pet/
@@ -56,6 +56,10 @@ cat-pet/
 - **项目根目录已迁至 ~/Projects/software/cat-pet，且已在 git 管理下**（main=源码、gh-pages=网页版、release/mobile-2.1.0=手机 2.1.0 发版分支）。推送/GitHub API 用钥匙串里存的 token（40 字符，git push 和 Releases API 均验证可用，不用再问用户要）
 - 当前 Release：**桌面端 v3.0.3**（2026-11-17：深度滑块步进 0.05→0.01，默认值 1.22 不在 0.05 网格上会被吸附）/ **手机端 v2.1.0**（2026-10-15）+ **v3.0.0-preview.1**（3D 预览，GitHub prerelease）/ 网页版已部署 gh-pages v2.1.0
 - **手机端 3D 化进行中（BlueStacks 模拟器验收已过，待真机复核）**：WebView（官方 webview_flutter）内嵌桌面 pet3d.js 全套渲染，2D 保留兜底；`mobile/assets/pet3d/`（pet_mobile.html + pet_mobile_glue.js + models(webp 皮肤)/vendor），同步脚本 `tools/sync-pet3d-mobile.sh`（改桌面渲染器后必跑）；预览包在 ~/Desktop/内测/桌宠猫猫糕-3D预览版.apk。**BlueStacks（Android 13, adb 开关需在模拟器设置里手动开）CDP 实测全绿**：3D 渲染观感与桌面端一致（官方卡通渲染+描边+影子）、点按动作+台词气泡、拖动旋转+视角持久化、picker 换猫即时生效、balanced 档 30fps 限帧、webview DevTools（adb forward localabstract:webview_devtools_remote_<pid>）可用。**注意：之前的预览包是坏的**（pet3d 资产没打进去，猫不显示只有影子——根因见坑 31），2026-10-20 已重打好包覆盖内测目录同名文件，群里若发过旧包需重发。PWA/iOS 网页版仍 2D；小组件（v2.1.0 原生代码未动）在 BlueStacks 桌面无法验证（定制桌面不支持），待真机/卓易通用户实测
+  - **2026-11-25 发布前收尾**：Android WebView DevTools 已改为仅 `kDebugMode` 构建开启，release 显式关闭（`pet3d_debug_android.dart`）；`flutter analyze`、`flutter test`、`flutter build apk --release` 全过。新 release APK 已覆盖 `~/Desktop/内测/桌宠猫猫糕-3D预览版.apk`（3.0.0+30，SHA-256 `40c4910bbe353f30d1ed91d91b308338036b26db885a7469639483262ef32ab2`）；已核对 41 个 3D 资产全部逐字节入包、29 张 WebP 皮肤齐全、含 Android v2 签名块。BlueStacks 当前无在线设备，本轮未重做交互验收；真机复核仍是正式发版前唯一人工阻断。
+  - **2026-11-30 眼镜/眼罩 + 纯白的孩子眼部修复**：逆向官方模型/材质确认 `COLOR_0.r` 是部件位掩码（身体 1、右眼 2、左眼 4），按官方 `_ShowPartID` 机制为蜂蜜骰子设 `showPartID=1`、薄荷提拉咪设 `3`，粉色镜片和眼罩金纹均与官方图鉴一致，正/左右侧视 CDP 截图通过；两套正视缩略图已重截。纯白的孩子偶发睁不开眼已复现并修复：`DefaultEye` 是空剪辑，旧复位链路会留下半闭姿势，不能用于复位，`clearExpression()` 改为停止表情层并交还 StandBy；10 轮打盹/打断压力测试后双眼正常睁开。诊断采样新增 cake/exprClip/exprTime/exprHold/standby/frozen 状态。桌面与手机渲染器已同步，`flutter analyze`/测试/release 构建全过，41 个手机 3D 资产逐字节核验；新内测 APK 已覆盖 `~/Desktop/内测/桌宠猫猫糕-3D预览版.apk`，SHA-256 `933639399d2035d5b4ac6ab9d9eadfb2787dafd75a5a9eeb5d8f8bc0183568ab`。本轮未发 GitHub Release。
+  - **2026-11-30 闭眼穿模后续修复**：用户截图指出纯白的孩子闭眼仍有横向眼球穿插。进一步查明当前 `cake.glb` 左右各 96 个瞳孔/高光顶点错误绑到 `Eyelid_All`，官方 Blink/Close01 实际缩放的是 `Eyelid_pupil`；已纠正 192 个顶点绑定。表情层不再使用双 AnimationMixer（rotation/scale 会被 StandBy 抢写），改为主 mixer 后直接采样官方轨道；0 秒 Close01 可持续保持，结束恢复每猫首次加载时缓存的官方睁眼基准，复用模型缓存也先复位。真实打盹入口 10 轮打断后完整睁眼，闭眼 4 秒无穿出；蜂蜜骰子/薄荷提拉咪及重复缓存截图无回归。截图脚本每张前清除临时表情，避免冻结随机眨眼。手机端已同步，analyze/测试/release 构建及 41 个资产核验通过；最新内测 APK SHA-256 `118aaf35d1cc7f1a4cc38b291dbcb23c5003c71d60a3433b329b003b8cfc2671`，仍未发 GitHub Release。
+  - **2026-11-30 桌面端全面诊断系统**：`diag.js` 升级为事件+采样双链路，记录模型/皮肤/动画加载与三角形统计、换猫缓存、动作开始/结束、表情开始/结束原因、视角、显示模式、WebGL、页面生命周期、网络状态、console/error/unhandledrejection；主进程补充配置脱敏变更、did-fail-load、render-process-gone、unresponsive、child-process-gone、uncaughtExceptionMonitor。每 15 秒记录 fps/JS 堆/GL/性能档/动作/表情/待机状态。`diag.log`/`debug-shape.log` 最多约 1MB，超量真正保留尾部（修复旧 truncate 实际保留开头的问题）。导出包含 CPU/内存/进程 uptime/多屏 DPI 与 workArea，config 递归剔除服务器、账号、聊天、自定义名称/台词/叫声，日志再脱敏 URL/email/token。已实测原生导出、伪造隐私零泄漏、尾部轮换和事件落盘，自检数据已清理。手机渲染器已同步并通过 analyze/测试/release 构建及 41 资产核验；最新内测 APK SHA-256 `292784d2ee235c97bd736ceb159677bfba9cdb283936e2eb0bb95574e12ef167`，未发 GitHub Release。
 - **GitHub Issues 监听**：cron 任务每周一 9:57 检查（水位线 /tmp/cat-pet-issue-watch.txt），只在本会话存活时有效；新会话如需继续，按 HANDOFF 这段重挂即可
 - 内测包统一在 ~/Desktop/内测/；**bug 反馈在新会话修**
 - 桌面端 3D 化已完成的部分：
@@ -120,7 +124,7 @@ cat-pet/
 ```bash
 # 桌面端（Electron）
 export PATH="/opt/homebrew/bin:$PATH"
-cd ~/cat-pet/desktop
+cd ~/Projects/software/cat-pet/desktop
 npm start                    # 开发调试
 ELECTRON_MIRROR="https://npmmirror.com/mirrors/electron/" \
 ELECTRON_BUILDER_BINARIES_MIRROR="https://npmmirror.com/mirrors/electron-builder-binaries/" \
@@ -137,24 +141,24 @@ STAGE=$(mktemp -d) && cp -R "dist/mac-arm64/桌宠猫猫糕.app" "$STAGE/" \
 
 # 手机端（Flutter）
 export JAVA_HOME=/opt/homebrew/opt/openjdk@21   # 必须用 21，openjdk26 太新 Gradle 不认
-cd ~/cat-pet/mobile
+cd ~/Projects/software/cat-pet/mobile
 flutter build apk --release                                      # Android
 flutter build web --release                                      # Cloudflare/根路径版 → build/web
 flutter build web --release --base-href=/StarRail_CatCakesDesktopPet/   # GitHub Pages 子路径版
 # 打 zip 时注意：cd build/web && zip -qr ../web-root.zip .（不要多包一层 web/ 目录！）
 
 # 解包 GUI exe（Windows 交叉打包）
-cd ~/cat-pet/tools/extract-catcakes/app
+cd ~/Projects/software/cat-pet/tools/extract-catcakes/app
 ELECTRON_MIRROR="https://npmmirror.com/mirrors/electron/" \
 ELECTRON_BUILDER_BINARIES_MIRROR="https://npmmirror.com/mirrors/electron-builder-binaries/" \
 CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --win --x64   # → dist/猫猫糕提取工具.exe
 
 # AnimeStudio 工具链重建（改补丁后）
-export DOTNET_ROOT=~/cat-pet/tools/dotnet PATH=~/cat-pet/tools/dotnet:$PATH
-cd ~/cat-pet/tools/animestudio-build
+export DOTNET_ROOT=~/Projects/software/cat-pet/tools/dotnet PATH=~/Projects/software/cat-pet/tools/dotnet:$PATH
+cd ~/Projects/software/cat-pet/tools/animestudio-build
 dotnet build AnimeStudio.CLI -c Release -f net9.0        # 本机测试（便携 dll 可直接 dotnet 跑）
 dotnet publish AnimeStudio.CLI -c Release -f net9.0-windows -r win-x64 --self-contained false -o /tmp/as-win
-cp -R /tmp/as-win/* ~/cat-pet/tools/extract-catcakes/app/tools/animestudio/AnimeStudio-patched/
+cp -R /tmp/as-win/* ~/Projects/software/cat-pet/tools/extract-catcakes/app/tools/animestudio/AnimeStudio-patched/
 ```
 
 ## 测试/调试手段（本机实测有效的姿势）
@@ -203,7 +207,10 @@ cp -R /tmp/as-win/* ~/cat-pet/tools/extract-catcakes/app/tools/animestudio/Anime
 29. **Flutter asset 原生侧可读**：APK 里真实路径是 `flutter_assets/` + pubspec 声明路径（如 `flutter_assets/assets/cakes/cake01.webp`），Kotlin `context.assets.open` 直接读，webview 外复用图片不用重复打包进 res
 30. **RemoteViews 小组件做不了真动画**：没有 rAF/属性动画，点击反应的极限是「帧替换」——Kotlin 侧 Matrix 缩放生成挤压/拉伸 Bitmap + Handler 链切帧；数据别走网络，读 FlutterSharedPreferences（Flutter 写入的键带 `flutter.` 前缀）
 31. **Flutter 资产目录声明在该版本不递归子目录**：pubspec `assets/pet3d/` 只打包顶层文件（models/、vendor/ 全部漏掉，APK 里只有 3 个顶层文件，3D 页因此猫不显示只剩影子）。子目录必须逐级显式声明（`- assets/pet3d/models/` 等）。验收资产类 bug 先 `unzip -l` 数文件，别看构建成功就信
-32. **Android WebView 的 file:// 按 CORS 拦 ES module**：pet3d.js 是 module，file:///android_asset 下直接不执行（window.pet3d 不存在、页面无报错框）。解法：dart:io 起回环 HTTP 服务（Pet3dServer，127.0.0.1 随机端口 + 路径白名单）喂资产；**回环 http 也会被 ERR_CLEARTEXT_NOT_PERMITTED 拦**，要 networkSecurityConfig 只对 127.0.0.1/localhost 放明文（别全局开 usesCleartextTraffic）。排障神器：AndroidWebViewController.enableDebugging(true) + `adb forward tcp:X localabstract:webview_devtools_remote_<pid>` 后 CDP 直连（该开关在 pet3d_debug_android.dart，手机 3.0.0 发布前复查是否关闭）
+32. **Android WebView 的 file:// 按 CORS 拦 ES module**：pet3d.js 是 module，file:///android_asset 下直接不执行（window.pet3d 不存在、页面无报错框）。解法：dart:io 起回环 HTTP 服务（Pet3dServer，127.0.0.1 随机端口 + 路径白名单）喂资产；**回环 http 也会被 ERR_CLEARTEXT_NOT_PERMITTED 拦**，要 networkSecurityConfig 只对 127.0.0.1/localhost 放明文（别全局开 usesCleartextTraffic）。排障神器：AndroidWebViewController.enableDebugging(true) + `adb forward tcp:X localabstract:webview_devtools_remote_<pid>` 后 CDP 直连（2026-11-25 已改为仅 `kDebugMode` 开启，release 显式关闭）
+33. **眼镜/眼罩别按骨骼猜着删**：官方 `COLOR_0.r` 已直接标出身体/右眼/左眼位 1/2/4，按 `_ShowPartID` 过滤才能同时去掉眼球所有叠层且不伤身体（2026-11-30 已修蜂蜜骰子/薄荷提拉咪）。眼部反馈要诊断包时，新版 diag 每 15 秒会记录 exprClip/exprTime/exprHold/standby 状态。
+34. **眼部动画要查 pupil 权重、0 秒剪辑和缓存基准**：当前 cake.glb 的瞳孔/高光 192 顶点误绑 Eyelid_All，官方 pupil 缩放轨道会空转；Close01 是 0 秒静态剪辑，DefaultEye 是空剪辑，双 AnimationMixer 也不能保证 rotation/scale 后写胜出。2026-11-30 已改为主 mixer 后直接采样表情轨道，并在每猫首次加载时保存睁眼基准；别把缓存模型的当前姿势当默认姿势，否则随机闭眼会被缩略图或下次换猫继承。
+35. **诊断日志要脱敏并保留尾部**：用户反馈先开「记录诊断数据」再复现，然后导出诊断包；别让对方直接发 config.json。主进程 `diagSanitize`/`sanitizeExport` 会剔除服务器/账号/聊天/自定义文本，事件层也不传消息内容。日志写文件用 `appendLogCapped` 读尾部重写，不能再用 `truncateSync(path, keep)`（那只会保留文件开头）。新版 `window.diagEvent(name, details)` 可接渲染事件，桌面端 `diagStatus()` 可看开关与事件序号。
 
 ## GitHub 操作（用户授权的工作方式）
 

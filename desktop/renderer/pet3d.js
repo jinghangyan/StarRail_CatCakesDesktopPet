@@ -8,6 +8,7 @@ import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
 import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
 
 (function () {
+  const diag = (name, details) => window.diagEvent && window.diagEvent(name, details);
   console.time('[pet3d] 启动→首帧');
   const stage = document.getElementById('stage');
   const img = document.getElementById('cake');
@@ -363,16 +364,51 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
       console.time('[pet3d] 模型加载');
       baseModelP = gltfLoader.loadAsync('cake://models/cake-full.glb')
         .then((gltf) => {
+          diag('model.base.ready', { source: 'cake-full.glb', animations: gltf.animations.length });
           console.log('[pet3d] 完整模型 cake-full.glb 加载成功（art prefab：Face/配件/完整骨架）');
           return gltf;
         })
         .catch(() => gltfLoader.loadAsync('cake://models/cake.glb').then((gltf) => {
+          const repaired = repairPupilBindings(gltf.scene);
+          diag('model.base.ready', { source: 'cake.glb', animations: gltf.animations.length, repairedPupilVertices: repaired });
           console.log('[pet3d] 基础模型 cake.glb 加载成功（无 cake-full.glb）');
           return gltf;
         }))
         .then((gltf) => { console.timeEnd('[pet3d] 模型加载'); return gltf; });
     }
     return baseModelP;
+  }
+
+  // 官方闭眼/眨眼通过 pupil 骨骼缩放收起瞳孔和高光。
+  // 当前 cake.glb 把这 96 个顶点绑到了同级 Eyelid_All，导致 pupil 轨道空转；只修复这一明确绑定。
+  function repairPupilBindings(obj) {
+    let repaired = 0;
+    obj.traverse((o) => {
+      if (!o.isSkinnedMesh) return;
+      const attr = o.geometry.getAttribute('skinIndex');
+      if (!attr) return;
+      for (const side of ['L', 'R']) {
+        const all = o.skeleton.bones.findIndex((b) => b.name === `${side}_Eyelid_All_JNT`);
+        const pupil = o.skeleton.bones.findIndex((b) => b.name === `${side}_Eyelid_pupil_JNT`);
+        if (all < 0 || pupil < 0) continue;
+        const vertices = new Set();
+        for (let v = 0; v < attr.count; v++) {
+          for (let k = 0; k < 4; k++) {
+            if (attr.getComponent(v, k) === pupil) return;
+            if (attr.getComponent(v, k) === all) vertices.add(v);
+          }
+        }
+        if (vertices.size !== 96) continue;
+        for (const v of vertices) {
+          for (let k = 0; k < 4; k++) {
+            if (attr.getComponent(v, k) === all) attr.setComponent(v, k, pupil);
+          }
+        }
+        attr.needsUpdate = true;
+        repaired += vertices.size;
+      }
+    });
+    return repaired;
   }
 
   function loadSkinTex(n) {
@@ -400,6 +436,35 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     obj.traverse((o) => {
       if (!o.isMesh && !o.isSkinnedMesh) return;
       o.material = makeToonMaterial(tex || whiteTex, vp);
+    });
+  }
+
+  // 官方 NPC 部件位掩码：COLOR_0.r 的 1/2/4 分别标记身体、右眼、左眼。
+  // 材质 _ShowPartID 控制显示位；这里在套壳前过滤索引，让本体/描边/流光共用同一可见几何。
+  function applyPartVisibility(obj, vp) {
+    const showPartID = vp.showPartID ?? 7;
+    if (showPartID === 7) return;
+    obj.traverse((o) => {
+      if (!o.isMesh && !o.isSkinnedMesh) return;
+      const src = o.geometry;
+      const color = src.getAttribute('color');
+      const index = src.getIndex();
+      if (!color || !index) return;
+      const kept = [];
+      for (let t = 0; t < index.count; t += 3) {
+        let visible = true;
+        for (let k = 0; k < 3; k++) {
+          const partID = Math.round(color.getX(index.getX(t + k)) * 255);
+          if (partID > 0 && (showPartID & partID) === 0) {
+            visible = false;
+            break;
+          }
+        }
+        if (visible) kept.push(index.getX(t), index.getX(t + 1), index.getX(t + 2));
+      }
+      const geometry = src.clone();
+      geometry.setIndex(kept);
+      o.geometry = geometry;
     });
   }
 
@@ -546,6 +611,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
   function setRenderMode(mode) {
     const m = (mode === '2d' || mode === '2d-art') ? '2d' : '3d'; // 两种 2D（立绘/正视）都走 2D 路径
     if (m === userMode) return;
+    diag('render.mode', { from: userMode, to: m });
     userMode = m;
     const was = available;
     syncAvailable();
@@ -561,6 +627,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
   // 故障回退 2D webp 模式（WebGL 上下文丢失 / cake.glb 加载失败）：
   // 只记故障标志，userMode 不动——故障恢复后仍按用户选择的模式渲染
   function fallbackTo2D() {
+    diag('render.fallback2d', { cake: window.currentCakeId || null, glRenderer: glRendererStr });
     fault2D = true;
     const was = available;
     syncAvailable();
@@ -570,6 +637,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
   // lazy load + 缓存；cake.glb 或皮肤加载失败时回退 2D webp 模式
   function loadCake(id) {
     if (modelCache.has(id)) return modelCache.get(id);
+    diag('model.load.start', { id });
     const p = (async () => {
       const n = parseInt(String(id).replace(/\D/g, ''), 10) || 1;
       try {
@@ -577,6 +645,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
         const params = await loadSkinParams();
         const vp = (params && params[`cake${String(n).padStart(2, '0')}`]) || DEFAULT_VARIANT;
         const obj = skeletonClone(gltf.scene); // 骨架实例各自独立
+        applyPartVisibility(obj, vp); // 在官方部件位掩码隐藏眼球后再生成描边/流光壳
         try {
           applyToonSkin(obj, await loadSkinTex(n), vp);
         } catch (e) {
@@ -587,8 +656,16 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
         await loadOfficialClips();          // 官方动画预载（无 anims.json 时秒回）
         addOutlineShells(obj, vp); // 官方常时描边
         addGlowShells(obj);        // 交互流光壳（叠加在描边之上）
+        let meshes = 0, triangles = 0;
+        obj.traverse((o) => {
+          if (!o.isMesh && !o.isSkinnedMesh) return;
+          meshes += 1;
+          triangles += o.geometry.getIndex() ? o.geometry.getIndex().count / 3 : 0;
+        });
+        diag('model.load.ready', { id, meshes, triangles, clips: (gltf.animations || []).length });
         return { holder: normalizeModel(obj), inner: obj, clips: gltf.animations || [] };
       } catch (e) {
+        diag('model.load.error', { id, message: e.message || e });
         console.warn('[pet3d] cake.glb 加载失败，回退 2D webp 模式', (e && e.message) || e);
         modelCache.delete(id); // 不缓存失败项，模型文件恢复后重进 3D 可重试
         fallbackTo2D();
@@ -601,25 +678,35 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
 
   async function setCake(id) {
     if (!available) return;
+    diag('cake.change.start', { id });
     const tk = ++cakeToken;
     const entry = await loadCake(id);
     if (tk !== cakeToken) return; // 期间又换了别的
     if (mixer) mixer.stopAllAction(); // 旧猫 mixer 全部停掉（含 StandBy 循环）
-    if (exprMixer) exprMixer.stopAllAction();
     standbyAction = null;
+    exprPlayback = null;
     exprHold = null;
+    defaultEyePose = null;
     moveLoopAction = null;
     clearTimeout(blinkTimer);
     modelRoot.clear();
     modelRoot.add(entry.holder);
     currentEntry = entry;
+    const cached = !!entry.defaultEyePose;
+    if (!entry.defaultEyePose) entry.defaultEyePose = captureDefaultEyePose(officialClips.Blink || officialClips.CloseEye);
+    defaultEyePose = entry.defaultEyePose;
+    for (const [node, pose] of defaultEyePose) {
+      node.position.copy(pose.position);
+      node.quaternion.copy(pose.quaternion);
+      node.scale.copy(pose.scale);
+    }
     mixer = (entry.clips.length || Object.keys(officialClips).length)
       ? new THREE.AnimationMixer(entry.inner) : null;
-    exprMixer = mixer ? new THREE.AnimationMixer(entry.inner) : null; // 表情层（后 update 覆写眼睑）
     startStandby();   // 官方 StandBy 常驻打底（无该剪辑时 no-op）
     scheduleBlink();  // 官方眨眼剪辑定时播（无该剪辑时 no-op）
     computeEnvelope(); // 换猫后重算静态包络（角点法，毫秒级）
     layout();          // 窗口贴包络 + 相机重 fit，之后动作/旋转/待机期间冻结
+    diag('cake.change.ready', { id, clips: entry.clips.length, cached });
   }
 
   // ---- 取景与窗口布局：包络在世界坐标一次算好，相机 fit 进全窗 canvas，窗口贴包络冻结 ----
@@ -838,32 +925,74 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     standbyAction.play();
   }
 
-  // ---- 表情层：独立 exprMixer 在主 mixer 之后 update，覆写眼睑关节 ----
-  //（StandBy 也写全部眼睑轨道，同 mixer 混合会变成「半闭眼」；双 mixer 后写者胜出，干净）
-  let exprMixer = null;
-  let exprHold = null;     // 当前保持中的表情 action（如眯眼笑）
-  function playExpr(clip, hold) {
-    if (!exprMixer || !clip) return;
-    exprMixer.stopAllAction();
-    exprHold = null;
-    const a = exprMixer.clipAction(clip);
-    a.reset().setLoop(THREE.LoopOnce, 1);
-    a.clampWhenFinished = !!hold;
-    a.play();
-    if (hold) { exprHold = a; return; }
-    const onFin = (e) => {
-      if (e.action !== a) return;
-      exprMixer.removeEventListener('finished', onFin);
-      a.stop(); // 停后当帧起 StandBy 重新接管眼睑
+  // ---- 表情层：主 mixer 更新后直接采样官方表情轨道，避免双 mixer 抢写眼睑 ----
+  let exprPlayback = null;
+  let exprHold = null;
+  let defaultEyePose = null;
+  function captureDefaultEyePose(clip) {
+    const pose = new Map();
+    if (!clip) return pose;
+    for (const track of clip.tracks) {
+      const binding = new THREE.PropertyBinding(currentEntry.inner, track.name);
+      binding.bind();
+      if (!pose.has(binding.node)) pose.set(binding.node, {
+        position: binding.node.position.clone(),
+        quaternion: binding.node.quaternion.clone(),
+        scale: binding.node.scale.clone(),
+      });
+    }
+    return pose;
+  }
+  function makeExprPlayback(clip, hold) {
+    return {
+      clip, hold, time: 0,
+      tracks: clip.tracks.map((track) => {
+        const binding = new THREE.PropertyBinding(currentEntry.inner, track.name);
+        binding.bind();
+        const base = defaultEyePose && defaultEyePose.get(binding.node);
+        return {
+          binding,
+          interpolant: track.createInterpolant(),
+          position: (base ? base.position : binding.node.position).clone(),
+          quaternion: (base ? base.quaternion : binding.node.quaternion).clone(),
+          scale: (base ? base.scale : binding.node.scale).clone(),
+        };
+      }),
     };
-    exprMixer.addEventListener('finished', onFin);
   }
-  // 眯眼笑等保持表情：setExpression('CloseEye')；复位用 DefaultEye 过渡回待机
+  function restoreExprPlayback(reason = 'clear') {
+    if (!exprPlayback) return;
+    diag('expression.end', { clip: exprPlayback.clip.name, time: Number(exprPlayback.time.toFixed(3)), reason });
+    const restored = new Set();
+    for (const p of exprPlayback.tracks) {
+      const node = p.binding.node;
+      if (!node || restored.has(node)) continue;
+      restored.add(node);
+      node.position.copy(p.position);
+      node.quaternion.copy(p.quaternion);
+      node.scale.copy(p.scale);
+    }
+    exprPlayback = null;
+    exprHold = null;
+  }
+  function applyExprPlayback(dt) {
+    if (!exprPlayback) return;
+    const p = exprPlayback;
+    p.time += dt;
+    const t = p.clip.duration > 0 ? Math.min(p.time, p.clip.duration) : 0;
+    for (const track of p.tracks) track.binding.setValue(track.interpolant.evaluate(t), 0);
+    if (!p.hold && p.time >= p.clip.duration) restoreExprPlayback('finished');
+  }
+  function playExpr(clip, hold) {
+    if (!currentEntry || !clip) return;
+    restoreExprPlayback('interrupt');
+    exprPlayback = makeExprPlayback(clip, hold);
+    exprHold = hold ? exprPlayback : null;
+    diag('expression.start', { clip: clip.name, duration: clip.duration, hold, tracks: clip.tracks.length });
+  }
   function setExpression(key) { playExpr(officialClips[key], true); }
-  function clearExpression() {
-    if (officialClips.DefaultEye) playExpr(officialClips.DefaultEye, false);
-    else if (exprMixer) { exprMixer.stopAllAction(); exprHold = null; }
-  }
+  // 复位时恢复官方睁眼基准并交还 StandBy；DefaultEye 是空剪辑，不能用于复位。
+  function clearExpression() { restoreExprPlayback('clear'); }
 
   // 官方眨眼：每 3~7 秒播一次（表情层覆写；保持表情期间跳过）
   function scheduleBlink() {
@@ -892,7 +1021,16 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
   }
 
   function play(name, onDone) {
-    if (!available) { if (onDone) onDone(); return false; }
+    const originalDone = onDone;
+    let ended = false;
+    const done = () => {
+      if (ended) return;
+      ended = true;
+      diag('action.end', { name, cake: window.currentCakeId || null });
+      if (originalDone) originalDone();
+    };
+    diag('action.start', { name, cake: window.currentCakeId || null });
+    if (!available) { done(); return false; }
     const clipName = String(name).replace(/^(act-|idle-)/, '');
     if (mixer && currentEntry) {
       const mapped = OFFICIAL_ACTION_MAP[name];
@@ -905,13 +1043,13 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
         // 官方剪辑（可连播）+ 可选程序化叠加；onDone 在两者都结束后只调一次
         let procDone = !(spec && spec.proc);
         let clipDone = false;
-        const fin = () => { if (procDone && clipDone && onDone) onDone(); };
+        const fin = () => { if (procDone && clipDone) done(); };
         if (spec && spec.proc) startProc(spec.proc, () => { procDone = true; fin(); });
         playChain(clips, () => { clipDone = true; fin(); });
         return true;
       }
     }
-    return startProc(name, onDone);
+    return startProc(name, done);
   }
 
   // 连播：首段与 StandBy 交叉淡化；段间/末段定格末帧交叉淡出——
@@ -989,6 +1127,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
   }
   function dragStart() {
     if (!available || !mixer || !officialClips.Move || moveLoopAction || moveStarting) return;
+    diag('gesture.dragStart', { cake: window.currentCakeId || null });
     draggingMove = true;
     lastMovePulse = performance.now();
     if (standbyAction) standbyAction.fadeOut(0.2);
@@ -1013,6 +1152,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     }
   }
   function dragEnd() {
+    diag('gesture.dragEnd', { cake: window.currentCakeId || null });
     draggingMove = false;
     if (moveLoopAction) { moveLoopAction.fadeOut(0.2); moveLoopAction = null; }
     // 连播/程序化动作独占中则不抢戏，否则淡回待机
@@ -1089,7 +1229,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     }
 
     if (mixer) mixer.update(dt);
-    if (exprMixer) exprMixer.update(dt); // 表情层后 update：眨眼/眯眼覆写 StandBy 的眼睑轨道
+    applyExprPlayback(dt); // 表情轨道最后写入，眨眼/眯眼不被 StandBy 抢写
     renderer.render(scene, camera);
     if (!firstFrameDone) {
       firstFrameDone = true;
@@ -1202,6 +1342,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
       renderer.setClearColor(0, 0);
       renderer.setPixelRatio(1); // buffer 分辨率由 updateBuffer 按窗口实际像素 ×SSAA 算
     } catch (e) {
+      diag('webgl.init.failed', { message: e.message || e });
       console.warn('[pet3d] WebGL 不可用，回退 2D 模式', e);
       syncAvailable(); // webglOk 仍 false → available false
       updateShape2D(); // 2D 回退：窗口贴整个 #app 容器
@@ -1255,8 +1396,12 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     // WebGL 上下文丢失时故障回退 2D（userMode 不动）
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
+      diag('webgl.contextlost', { cake: window.currentCakeId || null });
       webglOk = false;
       fallbackTo2D();
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      diag('webgl.contextrestored', { cake: window.currentCakeId || null });
     });
 
     // 当前形象、流光颜色、视角、显示模式、清晰度（cake.js 可能已先设置过，这里读配置兜底）
@@ -1318,6 +1463,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     resetView() {
       setViewAngle(0, 0);
       window.api.setConfig({ viewYaw: 0, viewPitch: 0 });
+      diag('view.reset');
     },
     // 表情层：眯眼笑等保持表情（'CloseEye'），复位回待机眼睑
     setExpression,
@@ -1331,6 +1477,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     // 旋转拖动结束时持久化（interact.js 在 mouseup 调）
     saveViewAngle() {
       window.api.setConfig({ viewYaw, viewPitch });
+      diag('view.saved', { yaw: Number(viewYaw.toFixed(4)), pitch: Number(viewPitch.toFixed(4)) });
     },
     // 2D 回退专用：applyZoom 缩放 #app 后重贴窗口（3D 模式窗口由 layout() 驱动）
     refreshShape2D() {
@@ -1347,7 +1494,16 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     debugInfo() {
       const effMode = perfMode === 'auto' ? (softGL ? 'saver' : 'high') : perfMode;
       return { envBox, restTop, PX, petSize, win: [window.innerWidth, window.innerHeight],
-        chainRunning, procRunning: !!curAction, moving: !!(moveLoopAction || moveStarting), exprHold: !!exprHold,
+        chainRunning, procRunning: !!curAction, moving: !!(moveLoopAction || moveStarting), animFrozen,
+        exprHold: !!exprHold, exprClip: exprPlayback ? exprPlayback.clip.name : null,
+        exprTime: exprPlayback ? Number(Math.min(exprPlayback.time, exprPlayback.clip.duration).toFixed(3)) : 0,
+        exprRunning: !!exprPlayback,
+        exprWeight: exprPlayback ? 1 : 0,
+        exprEnabled: !!exprPlayback,
+        exprPaused: false,
+        exprDuration: exprPlayback ? exprPlayback.clip.duration : 0,
+        standbyRunning: standbyAction ? standbyAction.isRunning() : false,
+        standbyWeight: standbyAction ? Number(standbyAction.getEffectiveWeight().toFixed(3)) : 0,
         glRenderer: glRendererStr, softGL, perfMode, effMode, effSSAA,
         fpsCap: frameInterval ? Math.round(1000 / frameInterval) : 60, frameCount };
     },

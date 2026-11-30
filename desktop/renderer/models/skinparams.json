@@ -243,6 +243,7 @@
  },
  "cake14": {
   "slot": "20",
+  "showPartID": 1,
   "shadowColor": [
    0.7736,
    0.748,
@@ -459,6 +460,7 @@
  },
  "cake26": {
   "slot": "30",
+  "showPartID": 3,
   "shadowColor": [
    0.7736,
    0.748,

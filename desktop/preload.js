@@ -32,7 +32,7 @@ contextBridge.exposeInMainWorld('api', {
   debugLog: (line) => ipcRenderer.send('debug:log', line),
   // 诊断日志（设置页「记录诊断数据」开关 gated）：写入 userData/diag.log
   diagLog: (line) => ipcRenderer.send('diag:log', line),
-  // 导出诊断包：汇总 config(脱敏)+diag.log+debug-shape.log 存成单个文本文件，返回保存路径
+  // 导出诊断包：环境/屏幕 + config(递归脱敏) + diag.log + debug-shape.log，返回保存路径
   exportDiag: () => ipcRenderer.invoke('diag:export'),
   togglePet: () => ipcRenderer.send('debug:toggle-pet'),
 });

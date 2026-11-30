@@ -5,8 +5,9 @@
 一只（其实是 29 只）住在电脑桌面上的猫猫糕，**官方模型 3D 实时渲染**（卡通描边 + 官方动作），支持 **Windows** 和 **macOS**。可以点它、rua 它、看它伸懒腰，还能和朋友联机互戳——对方手机上点一下，你桌上的猫猫糕就会发光、喵一声、说句话。
 
 ![平台](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Android%20%7C%20iOS(PWA)-blue)
-![桌面端](https://img.shields.io/badge/桌面端-v3.0.0-ff8fa3)
-![手机端](https://img.shields.io/badge/手机端-v2.1.0-8fb3ff)
+![桌面端](https://img.shields.io/badge/桌面端-v3.1.0-ff8fa3)
+![手机稳定版](https://img.shields.io/badge/手机稳定版-v2.1.0-8fb3ff)
+![Android 3D预览](https://img.shields.io/badge/Android%203D预览-v3.1.0-8fb3ff)
 
 ## ✨ 功能一览
 
@@ -97,13 +98,13 @@ flutter build apk    # 打包 Android APK
 
 ## 🔢 版本号规则（X.Y.Z）
 
-- **X 大版本**：大功能更新（如联机系统、新增平台、重大重构）
-- **Y 小版本**：小功能更新（如免打扰、自定义台词、新动作）
+- **X 大版本**：大功能更新（如联机系统、新增平台、整个模型/材质/动画渲染系统重建）
+- **Y 小版本**：小功能与局部系统增强（如免打扰、自定义台词、新动作、局部模型效果修复与诊断增强）
 - **Z 修订号**：只修 bug、不动功能
 
 四端（macOS / Windows / Android / iOS 网页版）共用同一版本号，Release 以 `vX.Y.Z` 打 tag。
 
-> 例外：手机端 3D 化完成前，手机端（2D 线）单独走 2.x 版本号（当前 v2.1.0）；桌面端 v3.0.0 起为 3D 版。手机端 3D 化落地后回归同号。
+> 例外：手机端 3D 化完成前，手机端（2D 线）单独走 2.x 版本号（当前稳定版 v2.1.0）；桌面端 v3.0.0 起为 3D 版，Android 3D 当前为 v3.1.0 预览版。手机端 3D 化落地后回归同号。
 
 ---
 

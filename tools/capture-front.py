@@ -2,9 +2,9 @@
 """重截猫猫糕「2D·正视」渲染图（desktop/renderer/cakes/cakeNN.webp）。
 
 用法：
-  cd ~/cat-pet/desktop && npm start -- --remote-debugging-port=9222   # 先把桌宠跑起来
-  ~/cat-pet/tools/.venv/bin/python ~/cat-pet/tools/capture-front.py cake01          # 试截一只到 /tmp
-  ~/cat-pet/tools/.venv/bin/python ~/cat-pet/tools/capture-front.py --all --write   # 全量 29 只写入 renderer/cakes/
+  cd ~/Projects/software/cat-pet/desktop && npm start -- --remote-debugging-port=9222   # 先把桌宠跑起来
+  ~/Projects/software/cat-pet/tools/.venv/bin/python ~/Projects/software/cat-pet/tools/capture-front.py cake01          # 试截一只到 /tmp
+  ~/Projects/software/cat-pet/tools/.venv/bin/python ~/Projects/software/cat-pet/tools/capture-front.py --all --write   # 全量 29 只写入 renderer/cakes/
 
 原理（HANDOFF 的 CDP 姿势）：
   - CDP 连宠物窗（index.html），pet3d.setViewAngle(0,0) 保证严格正视（不动用户持久化配置）
@@ -100,6 +100,7 @@ def main():
         for cid in ids:
             js(f'window.setCake("{cid}"); void 0')
             time.sleep(2 if cid == ids[0] else 1.2)  # 首只要等 base 模型+皮肤加载
+            js('pet3d.clearExpression(); void 0')  # 不让随机 Blink/打盹污染正视缩略图
             js('new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))')  # 等两帧
             png = shot()
             out = out_dir / f'{cid}.webp'

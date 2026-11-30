@@ -27,9 +27,9 @@
 - 后期调色（游戏调色模拟，非官方参数）：提饱和 ×1.25 + pow(col, 1.22) 压中间调——用户验收标准是和游戏/2.0 一样浓郁
 - 不用 rim/specular（会洗白眼球，用户明确要去掉）；描边常显（inverted hull 0.03，变体 outlineColor）
 
-## 已知缺口
+## 已知缺口与后续修正
 
-- **饰品 3D 配件未导出**：饰品系猫糕（帽子/眼镜/光环等）是独立网格，模型 GLB 里只有 Body。皮肤贴图画了部分配饰图案，立体配件需二次定向导出（命名待查，可能在同 block 的其他 FBX）。
-- **官方动画未转换**：`npc_ruanmadecake_00_adv_ani_roar01as.fbx`（吼叫）等在导出清单里但 zip 只有 1 个 GLB——动画 FBX 疑似未随 GameObject 导出或转换失败，需要时单独定向导出（--types Animator 或 AnimationClip:Both）。
-- 表情（眨眼 brow/mouth FBX）同上。
+- **眼镜/眼罩的部件显隐已查明（2026-11-30）**：不是额外配件网格。`Body` 的 `COLOR_0.r` 用位掩码标记部件：身体 `1/255`、右眼 `2/255`、左眼 `4/255`；官方材质 `_ShowPartID` 控制对应位显隐（现有变体也能看到 `1`/`3` 的实际配置）。原生程序另有 `RPG.Client.SpaceZooUtils.ApplyToMaterial(RuanMadeCakeFeatureConfig…, Material)` 入口。桌宠按官方图鉴为蜂蜜骰子设 `showPartID=1`、薄荷提拉咪设 `3`，在套描边/流光壳前过滤对应索引，眼球/瞳孔/高光叠层一起隐藏，身体不受影响。完整 IL2CPP 方法转储暂受 MHY 加密 metadata 阻挡，以上结论来自模型/材质观察与图鉴对照，不宣称已还原该函数全部逻辑。
+- **官方动画/表情已补齐（2026-09-10）**：全量 GLB 剪辑已接入，含 StandBy、Roar、Talk、Jump、Hit、Move、Blink、CloseEye 等；此处保留的历史缺口记录不再代表现状。`DefaultEye` 是 0 秒、0 轨道的空剪辑，不能用于睁眼复位。
+- **闭眼穿模与表情层修正（2026-11-30）**：当前 `cake.glb` 左右各 96 个瞳孔/高光顶点绑到 `Eyelid_All`，但官方 Blink/Close01 通过 `Eyelid_pupil` 的 TRS/缩放收瞳，运行时需纠正这 192 个顶点绑定。`Close01_Eye` 是 0 秒静态姿势，Blink 是 0.133 秒/5 关键帧；双 AnimationMixer 会被 StandBy 抢写 rotation/scale，因此桌宠在主 mixer 后直接采样表情轨道，结束恢复每猫首次加载记录的睁眼基准，缓存复用时也先恢复。
 - 描边壳 vs 我们的流光壳：官方描边是**常时显示**的深色细边；我们的流光是交互时的彩色发光——两者不冲突，可以共存（两个壳或一个 shader 两个模式）。
