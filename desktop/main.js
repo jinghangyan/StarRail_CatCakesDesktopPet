@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -283,6 +283,34 @@ ipcMain.handle('config:set', (_e, patch) => {
   if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('config:changed');
 });
 
+function compareVersions(a, b) {
+  const pa = String(a).replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b).replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+  }
+  return 0;
+}
+ipcMain.handle('update:check', async () => {
+  const current = app.getVersion();
+  try {
+    const response = await net.fetch('https://api.github.com/repos/jinghangyan/StarRail_CatCakesDesktopPet/releases/latest', {
+      headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'cat-pet-desktop-update' },
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw new Error(`GitHub HTTP ${response.status}`);
+    const release = await response.json();
+    const latest = String(release.tag_name || '').replace(/^v/, '');
+    if (!/^\d+\.\d+\.\d+$/.test(latest)) throw new Error('正式版版本号格式异常');
+    const hasUpdate = compareVersions(latest, current) > 0;
+    diagMain(`[update] current=${current} latest=${latest} hasUpdate=${hasUpdate}`);
+    return { ok: true, current, latest, hasUpdate, url: release.html_url };
+  } catch (err) {
+    diagMain(`[update] failed ${err.message || err}`);
+    return { ok: false, current, error: diagSanitize(err.message || err, 160) };
+  }
+});
+
 // IPC：导入自定义叫声（拷贝到 userData，打包后也可写）
 ipcMain.handle('meow:pick-file', async () => {
   const { dialog } = require('electron');
@@ -511,7 +539,7 @@ ipcMain.on('cake:selected', (_e, id) => {
 // 主进程自己跟踪光标位移（screen.getCursorScreenPoint，屏幕坐标在主进程内闭环），
 // 不用渲染进程上报的 screenX 增量——Windows 显示缩放 >100% / 多屏混 DPI 时两边
 // 单位可能不一致，曾表现为越拖越大、松手瞬移到右下角（错误单位被 workArea clamp 拍到角落）
-let dragOrigin = null; // { cx, cy, cbx, cby, cw, ch, fdx, fdy }
+let dragOrigin = null; // { cx, cy, cbx, cby, cw, ch, fdx, fdy, fw, fh }
 let dragLogN = 0;      // drag-move 节流日志计数
 ipcMain.on('win:drag-begin', () => {
   if (!petWin || petWin.isDestroyed()) return;
@@ -519,10 +547,11 @@ ipcMain.on('win:drag-begin', () => {
   const c = screen.getCursorScreenPoint();
   const [wx, wy] = petWin.getPosition();
   const cb = petWin.getContentBounds();
+  const fb = petWin.getBounds();
   // 记内容区坐标 + 外框偏移（拖动全程用内容坐标系，和 win:shape 同源）
   dragOrigin = { cx: c.x, cy: c.y, cbx: cb.x, cby: cb.y, cw: cb.width, ch: cb.height,
-    fdx: cb.x - wx, fdy: cb.y - wy };
-  dlog(`[drag-begin] cursor=${c.x},${c.y} winPos=${wx},${wy} content=${cb.x},${cb.y} ${cb.width}x${cb.height}`);
+    fdx: cb.x - wx, fdy: cb.y - wy, fw: fb.width, fh: fb.height, lastSX: wx, lastSY: wy };
+  dlog(`[drag-begin] cursor=${c.x},${c.y} winPos=${wx},${wy} content=${cb.x},${cb.y} ${cb.width}x${cb.height} outer=${fb.width}x${fb.height}`);
 });
 ipcMain.on('win:drag-move', () => {
   if (!petWin || petWin.isDestroyed() || !dragOrigin) return;
@@ -538,15 +567,34 @@ ipcMain.on('win:drag-move', () => {
   const ncy = Math.min(Math.max(dragOrigin.cby + (c.y - dragOrigin.cy), area.y),
     area.y + area.height - dragOrigin.ch);
   const sx = Math.round(ncx - dragOrigin.fdx), sy = Math.round(ncy - dragOrigin.fdy);
-  // 去重：同一位置不重复 setPosition——Win11 150% 缩放下，透明无边框窗被反复
-  // SetWindowPos 到同一 DIP 坐标，DWM 会逐次累积隐形边距，窗口静默变大
-  //（3D 拖动时「猫变大」的病根：按住不动 4 秒窗口 +152x+138）
+  // 去重：同一位置不重复移动。Win11 高缩放下，透明窗即使只 setPosition，
+  // DWM 仍可能在不同坐标移动时累积隐形边距；Windows 拖动必须同时锁死外框尺寸。
   if (sx === dragOrigin.lastSX && sy === dragOrigin.lastSY) return;
   dragOrigin.lastSX = sx; dragOrigin.lastSY = sy;
-  petWin.setPosition(sx, sy);
-  if (++dragLogN % 15 === 1) dlog(`[drag-move] cursor=${c.x},${c.y} -> content=${ncx},${ncy} size=${dragOrigin.cw}x${dragOrigin.ch}`);
+  if (process.platform === 'win32') {
+    petWin.setBounds({ x: sx, y: sy, width: dragOrigin.fw, height: dragOrigin.fh });
+  } else {
+    petWin.setPosition(sx, sy);
+  }
+  if (++dragLogN % 15 === 1) {
+    const actual = petWin.getContentBounds();
+    dlog(`[drag-move] cursor=${c.x},${c.y} -> content=${ncx},${ncy} size=${dragOrigin.cw}x${dragOrigin.ch} actual=${actual.width}x${actual.height}`);
+  }
 });
-ipcMain.on('win:drag-end', () => { dragOrigin = null; });
+ipcMain.on('win:drag-end', () => {
+  if (!dragOrigin) return;
+  const origin = dragOrigin;
+  dragOrigin = null;
+  if (petWin && !petWin.isDestroyed()) {
+    let cb = petWin.getContentBounds();
+    if (process.platform === 'win32' && (Math.abs(cb.width - origin.cw) > 2 || Math.abs(cb.height - origin.ch) > 2)) {
+      petWin.setContentSize(origin.cw, origin.ch);
+      petWin.setBounds({ x: origin.lastSX, y: origin.lastSY, width: origin.fw, height: origin.fh });
+      cb = petWin.getContentBounds();
+    }
+    dlog(`[drag-end] expected=${origin.cw}x${origin.ch} actual=${cb.width}x${cb.height}`);
+  }
+});
 
 // IPC：拖角拉伸同理——位移量由主进程从光标算，渲染进程不跨进程传坐标
 let resizeOrigin = null; // { cx, size, lastPx }
@@ -573,7 +621,7 @@ ipcMain.on('win:resize-end', () => {
 
 // 自定义协议：让渲染进程能播放 userData 里的自定义叫声
 //（file:// 跨目录加载会被 Chromium 拦截，所以走 meow:// 协议）
-const { protocol, net } = require('electron');
+const { protocol } = require('electron');
 const { pathToFileURL } = require('url');
 protocol.registerSchemesAsPrivileged([
   { scheme: 'meow', privileges: { stream: true } },

@@ -5,7 +5,7 @@
 一只（其实是 29 只）住在电脑桌面上的猫猫糕，**官方模型 3D 实时渲染**（卡通描边 + 官方动作），支持 **Windows** 和 **macOS**。可以点它、rua 它、看它伸懒腰，还能和朋友联机互戳——对方手机上点一下，你桌上的猫猫糕就会发光、喵一声、说句话。
 
 ![平台](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Android%20%7C%20iOS(PWA)-blue)
-![桌面端](https://img.shields.io/badge/桌面端-v3.1.1-ff8fa3)
+![桌面端](https://img.shields.io/badge/桌面端-v3.2.0-ff8fa3)
 ![手机稳定版](https://img.shields.io/badge/手机稳定版-v2.1.0-8fb3ff)
 ![Android 3D预览](https://img.shields.io/badge/Android%203D预览-v3.1.1-8fb3ff)
 
@@ -22,7 +22,9 @@
 
 - 大小随心：四档预设大小 + 拖角自由拉伸
 - 流光换色：彩虹 / 鎏金 / 樱花粉 / 冰蓝 / 星紫
-- 叫声更换：7 个预设叫声 + 导入自己的音频
+- 叫声更换：7 个预设叫声 + 导入自己的音频，也可一键静音
+- 台词气泡：可关闭，大小支持 60%～150% 调整
+- 软件更新：设置页可手动检查 GitHub 正式版更新
 - 状态栏托盘：不占 Dock / 任务栏，顶部状态栏（macOS）或右下角托盘（Windows）一个小图标管全部
 
 **📡 联机玩法（可选）**
