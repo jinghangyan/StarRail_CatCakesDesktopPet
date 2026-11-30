@@ -52,9 +52,10 @@ cat-pet/
 
 ## 当前版本与状态
 
-- 版本号规则：X 大功能 / Y 小功能 / Z 修 bug；tag 为 vX.Y.Z。**例外：手机端 3D 化完成前，手机端（2D 线）单独走 2.x 编号，落地后回归同号**（README 已注明）
+- 版本号规则：X 大功能 / Y 小功能 / Z 修 bug；tag 为 vX.Y.Z。**例外：手机端 3D 化完成前，手机端（2D 线）单独走 2.x 编号，落地后回归同号**（README 已注明）。2026-11-30 用户确认：本轮局部模型修复+诊断增强按小版本 v3.1.0；若整个模型/材质/动画渲染系统重建则按大版本 v4.0.0。
 - **项目根目录已迁至 ~/Projects/software/cat-pet，且已在 git 管理下**（main=源码、gh-pages=网页版、release/mobile-2.1.0=手机 2.1.0 发版分支）。推送/GitHub API 用钥匙串里存的 token（40 字符，git push 和 Releases API 均验证可用，不用再问用户要）
-- 当前 Release：**桌面端 v3.0.3**（2026-11-17：深度滑块步进 0.05→0.01，默认值 1.22 不在 0.05 网格上会被吸附）/ **手机端 v2.1.0**（2026-10-15）+ **v3.0.0-preview.1**（3D 预览，GitHub prerelease）/ 网页版已部署 gh-pages v2.1.0
+- 当前 Release：**桌面端 v3.1.0**（2026-11-30：官方眼镜/眼罩、眼部动画与全面诊断）/ **手机端 v2.1.0**（2D 稳定版）+ **v3.1.0-preview.1**（Android 3D 预览）/ 网页版 gh-pages v2.1.0
+- **v3.1.0 发布记录**：源码/tag 提交 `043bd5b`，桌面正式版 https://github.com/jinghangyan/StarRail_CatCakesDesktopPet/releases/tag/v3.1.0 （非 prerelease，latest stable 已指向它），Android 预览版 https://github.com/jinghangyan/StarRail_CatCakesDesktopPet/releases/tag/v3.1.0-preview.1 （prerelease=true）。资产统一改用 ASCII 名避免 GitHub 清洗中文名：`CatCakes-3.1.0-macOS-arm64.dmg`（SHA-256 `314236de47ce1cdca59fd38f4063b344283d697f916d3026212dc6e764183c6e`）、`CatCakes-Setup-3.1.0-Windows-x64.exe`（`9ec55c427817fe0b16a21edfe1469d19db3848dacdb8498fedf37f709908108f`）、`CatCakes-3.1.0-preview.1-Android.apk`（`9baffd9994d025323fd063298849c4ab030e577d2c0c3bbf02af7c063638c3d4`）；三者 API 大小/SHA 与本地一致且下载 HEAD 均 200。macOS DMG 已挂载核验修复脚本；Android=3.1.0+31、41 个 3D 资产一致。Windows 与 Android 真机仍未实测，Android 因此保留预览标记。
 - **手机端 3D 化进行中（BlueStacks 模拟器验收已过，待真机复核）**：WebView（官方 webview_flutter）内嵌桌面 pet3d.js 全套渲染，2D 保留兜底；`mobile/assets/pet3d/`（pet_mobile.html + pet_mobile_glue.js + models(webp 皮肤)/vendor），同步脚本 `tools/sync-pet3d-mobile.sh`（改桌面渲染器后必跑）；预览包在 ~/Desktop/内测/桌宠猫猫糕-3D预览版.apk。**BlueStacks（Android 13, adb 开关需在模拟器设置里手动开）CDP 实测全绿**：3D 渲染观感与桌面端一致（官方卡通渲染+描边+影子）、点按动作+台词气泡、拖动旋转+视角持久化、picker 换猫即时生效、balanced 档 30fps 限帧、webview DevTools（adb forward localabstract:webview_devtools_remote_<pid>）可用。**注意：之前的预览包是坏的**（pet3d 资产没打进去，猫不显示只有影子——根因见坑 31），2026-10-20 已重打好包覆盖内测目录同名文件，群里若发过旧包需重发。PWA/iOS 网页版仍 2D；小组件（v2.1.0 原生代码未动）在 BlueStacks 桌面无法验证（定制桌面不支持），待真机/卓易通用户实测
   - **2026-11-25 发布前收尾**：Android WebView DevTools 已改为仅 `kDebugMode` 构建开启，release 显式关闭（`pet3d_debug_android.dart`）；`flutter analyze`、`flutter test`、`flutter build apk --release` 全过。新 release APK 已覆盖 `~/Desktop/内测/桌宠猫猫糕-3D预览版.apk`（3.0.0+30，SHA-256 `40c4910bbe353f30d1ed91d91b308338036b26db885a7469639483262ef32ab2`）；已核对 41 个 3D 资产全部逐字节入包、29 张 WebP 皮肤齐全、含 Android v2 签名块。BlueStacks 当前无在线设备，本轮未重做交互验收；真机复核仍是正式发版前唯一人工阻断。
   - **2026-11-30 眼镜/眼罩 + 纯白的孩子眼部修复**：逆向官方模型/材质确认 `COLOR_0.r` 是部件位掩码（身体 1、右眼 2、左眼 4），按官方 `_ShowPartID` 机制为蜂蜜骰子设 `showPartID=1`、薄荷提拉咪设 `3`，粉色镜片和眼罩金纹均与官方图鉴一致，正/左右侧视 CDP 截图通过；两套正视缩略图已重截。纯白的孩子偶发睁不开眼已复现并修复：`DefaultEye` 是空剪辑，旧复位链路会留下半闭姿势，不能用于复位，`clearExpression()` 改为停止表情层并交还 StandBy；10 轮打盹/打断压力测试后双眼正常睁开。诊断采样新增 cake/exprClip/exprTime/exprHold/standby/frozen 状态。桌面与手机渲染器已同步，`flutter analyze`/测试/release 构建全过，41 个手机 3D 资产逐字节核验；新内测 APK 已覆盖 `~/Desktop/内测/桌宠猫猫糕-3D预览版.apk`，SHA-256 `933639399d2035d5b4ac6ab9d9eadfb2787dafd75a5a9eeb5d8f8bc0183568ab`。本轮未发 GitHub Release。
@@ -234,6 +235,18 @@ cp -R /tmp/as-win/* ~/Projects/software/cat-pet/tools/extract-catcakes/app/tools
 - iOS 原生 ipa：需要 Xcode + Apple 账号，未做（PWA 顶替）
 - Android 真后台推送（FCM/厂商推送）未做
 - Supabase Realtime 如想恢复实时性：可改回私有频道 + realtime.broadcast_changes 触发器方案（当前轮询已够用）
+
+## v4.0.0 模型系统长线规划（2026-11-30 用户定方向）
+
+目标：尽量与游戏官方资产、原生材质参数、Shader 逻辑、骨骼绑定和动画状态机统一，以高质量和可验收为准，不把 v3.1.0 的局部修复称为“原生渲染统一”。保留 Electron/Flutter 外壳与桌面透明窗/穿透/手机复用，不默认嵌入 Unity Player。
+
+1. **导出层重建**：修复源 GLB 的 pupil/眼睑权重、submesh/材质和骨架，不再依赖运行时补丁；建立资产清单与哈希基线。
+2. **官方渲染管线**：继续逆向 Shader 和 `RuanMadeCakeFeatureConfig`，还原顶点色、ShowPartID、光照、描边、阴影和变体参数。
+3. **官方动画状态机**：统一 StandBy/Blink/表情/动作衔接与中断语义，消除双 mixer 和临时状态残留。
+4. **双端共用与视觉回归**：桌面/手机同源；正视、侧视、旋转和逐帧动作与游戏截图对照，覆盖 29 只及全部表情。
+5. **性能与发布**：保留性能档/软渲染回退，做 Windows 高 DPI、macOS、Android 真机验收后再发 v4.0.0。
+
+时间边界：几个小时可以完成核心管线 PoC 或首个可用切片，但不承诺几小时内完成“高质量全系统统一 + 双端逐帧验收”。按以上里程碑推进，避免一次性半成品重写。
 
 ## 用户偏好与工作方式
 

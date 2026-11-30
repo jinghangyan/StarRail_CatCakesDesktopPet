@@ -35,9 +35,9 @@
 
 | 平台 | 文件 | 说明 |
 |---|---|---|
-| macOS (Apple Silicon) | `桌宠猫猫糕-x.x.x-arm64.dmg` | 拖进「应用程序」；提示「已损坏」就双击 dmg 里的「修复安装.command」 |
-| Windows (x64) | `桌宠猫猫糕 Setup x.x.x.exe` | 安装程序，带标准卸载 |
-| Android | `桌宠猫猫糕-x.x.x.apk` | 直接安装；长按桌面可添加「猫猫糕」小组件 |
+| macOS (Apple Silicon) | `CatCakes-x.x.x-macOS-arm64.dmg` | 拖进「应用程序」；提示「已损坏」就双击 dmg 里的「修复安装.command」 |
+| Windows (x64) | `CatCakes-Setup-x.x.x-Windows-x64.exe` | 安装程序，带标准卸载 |
+| Android | `CatCakes-*.apk` | 直接安装；3D 预览版见 prerelease，2D 稳定版为 v2.1.0；长按桌面可添加小组件 |
 | iOS | 网页版（PWA） | 浏览器打开后「添加到主屏幕」，地址见 Releases 说明 |
 
 **首次打开提示**：安装包未做付费签名——
