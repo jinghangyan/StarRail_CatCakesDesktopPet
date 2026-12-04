@@ -108,6 +108,7 @@
         exprRunning: d.exprRunning,
         standbyRunning: d.standbyRunning,
         standbyWeight: d.standbyWeight,
+        eyeMaxOffset: d.eyeMaxOffset,
         animFrozen: d.animFrozen,
       });
     } catch (e) {
