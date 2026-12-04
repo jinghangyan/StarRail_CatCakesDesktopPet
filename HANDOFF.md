@@ -258,6 +258,15 @@ cp -R /tmp/as-win/* ~/Projects/software/cat-pet/tools/extract-catcakes/app/tools
 
 时间边界：几个小时可以完成核心管线 PoC 或首个可用切片，但不承诺几小时内完成“高质量全系统统一 + 双端逐帧验收”。按以上里程碑推进，避免一次性半成品重写。
 
+### 反编译前置工作（2026-12-04 已准备）
+
+- **跳跃偏移已修复**：本地提交 `43a9899`，给 StandBy 补齐 66 个眼部节点位置轨道，8 次跳跃+眨眼后 eyeMaxOffset 全 0；推送暂被本机代理自签名 SSL 阻断，未发 Release。
+- **Shader 目标已定位**：猫糕材质 m_Shader PathID `687829150442288869`，容器 `assets/asbres/shader/material/shadervariantsreference/ui/uisvc.shadervariants`，iOS 源 block `bbf52ba99a6c65c25178f83a2ec9ec5c.block`；现有 AnimeStudio `Exporter.ExportShader` 可直接调 `Shader.Convert()`，无需先反编译整个游戏。
+- **定向导出工具**：`tools/export-official-rendering.py` 默认 dry-run，只导出 `ruanmadecake` 与 `uisvc.shadervariants` 的 Shader/Material/MonoBehaviour；`--types` 后紧跟 `--names`，已用假 CLI 验证参数与筛选文件。命令示例：
+  `python3 tools/export-official-rendering.py --asb-dir <PC版Asb/Windows> --cli <AnimeStudio.CLI可执行文件> --map-xml <AssetMap.xml> --out-dir <新输出目录>`；确认预演后加 `--execute`。
+- **IL2CPP 边界**：本机 `global-metadata.dat` 是 MHY 加密，静态 Il2CppDumper 不可用；公开兼容说明也明确 HoYoverse 需运行时解密 buffer（https://github.com/MyDearMoon/il2cpp-Dumper/blob/main/COMPATIBILITY.md）。只有 Shader/配置导出后仍缺 `SpaceZooUtils.ApplyToMaterial` 逻辑时才做运行时转储；用户在外无电源时不启动游戏或长跑 Ghidra。
+- **今晚启动顺序**：先定向导出 Shader/材质 → 确认 NPC 卡通 Shader 与 ShowPartID/顶点色逻辑 → 再决定是否补 ApplyToMaterial 运行时配置。GPT 可作为具体 Shader/IL2CPP 问题的独立复核，不需要两边重复整套分析。
+
 ## 用户偏好与工作方式
 
 - 中文交流；喜欢可爱的文案风格；对 UI 美观度有要求
