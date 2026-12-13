@@ -700,6 +700,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
       node.quaternion.copy(pose.quaternion);
       node.scale.copy(pose.scale);
     }
+    repairStandbyPositionTracks(officialClips.StandBy);
     mixer = (entry.clips.length || Object.keys(officialClips).length)
       ? new THREE.AnimationMixer(entry.inner) : null;
     startStandby();   // 官方 StandBy 常驻打底（无该剪辑时 no-op）
@@ -929,6 +930,27 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
   let exprPlayback = null;
   let exprHold = null;
   let defaultEyePose = null;
+  let standbyPositionsRepaired = false;
+  function repairStandbyPositionTracks(clip) {
+    if (!clip || standbyPositionsRepaired || !defaultEyePose) return;
+    const covered = new Set();
+    for (const track of clip.tracks) {
+      if (!track.name.endsWith('.position')) continue;
+      const binding = new THREE.PropertyBinding(currentEntry.inner, track.name);
+      binding.bind();
+      if (binding.node) covered.add(binding.node);
+    }
+    let added = 0;
+    for (const [node, pose] of defaultEyePose) {
+      if (covered.has(node)) continue;
+      const value = pose.position.toArray();
+      clip.tracks.push(new THREE.VectorKeyframeTrack(
+        `${node.name}.position`, [0, clip.duration], [...value, ...value]));
+      added += 1;
+    }
+    standbyPositionsRepaired = true;
+    diag('animation.standbyPositionTracks', { added });
+  }
   function captureDefaultEyePose(clip) {
     const pose = new Map();
     if (!clip) return pose;
@@ -1493,8 +1515,15 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     // 验收/排查用：当前包络与取景参数 + GL 渲染器/性能模式（弱机排障让用户发这个）
     debugInfo() {
       const effMode = perfMode === 'auto' ? (softGL ? 'saver' : 'high') : perfMode;
+      let eyeMaxOffset = 0;
+      if (defaultEyePose) {
+        for (const [node, pose] of defaultEyePose) {
+          eyeMaxOffset = Math.max(eyeMaxOffset, node.position.distanceTo(pose.position));
+        }
+      }
       return { envBox, restTop, PX, petSize, win: [window.innerWidth, window.innerHeight],
         chainRunning, procRunning: !!curAction, moving: !!(moveLoopAction || moveStarting), animFrozen,
+        eyeMaxOffset: Number(eyeMaxOffset.toFixed(8)),
         exprHold: !!exprHold, exprClip: exprPlayback ? exprPlayback.clip.name : null,
         exprTime: exprPlayback ? Number(Math.min(exprPlayback.time, exprPlayback.clip.duration).toFixed(3)) : 0,
         exprRunning: !!exprPlayback,
