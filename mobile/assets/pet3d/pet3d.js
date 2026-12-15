@@ -7,6 +7,33 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
 import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
 
+// r185 的 PropertyMixer 只检查前两个分量；眨眼直接写瞳孔后，x/y 相同会让 StandBy 的四元数永久跳过更新。
+const applyPropertyMixer = THREE.PropertyMixer.prototype.apply;
+THREE.PropertyMixer.prototype.apply = function (action) {
+  if (this.valueSize !== 4) return applyPropertyMixer.call(this, action);
+  const stride = 4;
+  const buffer = this.buffer;
+  const offset = action * stride + stride;
+  const cumulativeWeight = this.cumulativeWeight;
+  const cumulativeWeightAdditive = this.cumulativeWeightAdditive;
+  const binding = this.binding;
+  this.cumulativeWeight = 0;
+  this.cumulativeWeightAdditive = 0;
+  if (cumulativeWeight < 1) {
+    const original = stride * this._origIndex;
+    this._mixBufferRegion(buffer, offset, original, 1 - cumulativeWeight, stride);
+  }
+  if (cumulativeWeightAdditive > 0) {
+    this._mixBufferRegionAdditive(buffer, offset, this._addIndex * stride, 1, stride);
+  }
+  for (let i = 0; i < stride; i++) {
+    if (buffer[offset + i] !== buffer[offset + stride + i]) {
+      binding.setValue(buffer, offset);
+      break;
+    }
+  }
+};
+
 (function () {
   const diag = (name, details) => window.diagEvent && window.diagEvent(name, details);
   console.time('[pet3d] 启动→首帧');
@@ -693,6 +720,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     modelRoot.add(entry.holder);
     currentEntry = entry;
     const cached = !!entry.defaultEyePose;
+    standbyEyeTracks = captureStandbyEyeTracks();
     if (!entry.defaultEyePose) entry.defaultEyePose = captureDefaultEyePose(officialClips.Blink || officialClips.CloseEye);
     defaultEyePose = entry.defaultEyePose;
     for (const [node, pose] of defaultEyePose) {
@@ -930,6 +958,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
   let exprPlayback = null;
   let exprHold = null;
   let defaultEyePose = null;
+  let standbyEyeTracks = new Map();
   let standbyPositionsRepaired = false;
   function repairStandbyPositionTracks(clip) {
     if (!clip || standbyPositionsRepaired || !defaultEyePose) return;
@@ -951,19 +980,55 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     standbyPositionsRepaired = true;
     diag('animation.standbyPositionTracks', { added });
   }
+  function captureStandbyEyeTracks() {
+    const tracks = new Map();
+    for (const track of (officialClips.StandBy ? officialClips.StandBy.tracks : [])) {
+      if (!track.name.endsWith('.quaternion') && !track.name.endsWith('.scale')) continue;
+      const binding = new THREE.PropertyBinding(currentEntry.inner, track.name);
+      binding.bind();
+      if (!binding.node) continue;
+      if (!tracks.has(binding.node)) tracks.set(binding.node, {});
+      tracks.get(binding.node)[track.name.endsWith('.quaternion') ? 'quaternion' : 'scale'] = track.createInterpolant();
+    }
+    return tracks;
+  }
   function captureDefaultEyePose(clip) {
     const pose = new Map();
     if (!clip) return pose;
     for (const track of clip.tracks) {
       const binding = new THREE.PropertyBinding(currentEntry.inner, track.name);
       binding.bind();
-      if (!pose.has(binding.node)) pose.set(binding.node, {
+      if (!binding.node || pose.has(binding.node)) continue;
+      const standby = standbyEyeTracks.get(binding.node) || {};
+      pose.set(binding.node, {
         position: binding.node.position.clone(),
-        quaternion: binding.node.quaternion.clone(),
-        scale: binding.node.scale.clone(),
+        quaternion: standby.quaternion
+          ? new THREE.Quaternion().fromArray(standby.quaternion.evaluate(0))
+          : binding.node.quaternion.clone(),
+        scale: standby.scale
+          ? new THREE.Vector3().fromArray(standby.scale.evaluate(0))
+          : binding.node.scale.clone(),
       });
     }
     return pose;
+  }
+  function measureEyeOffsets(residual = false) {
+    const result = { position: 0, rotation: 0, scale: 0, rotationNode: null, scaleNode: null };
+    if (!defaultEyePose) return result;
+    const time = residual && standbyAction ? standbyAction.time : 0;
+    for (const [node, pose] of defaultEyePose) {
+      const standby = residual ? standbyEyeTracks.get(node) : null;
+      const quaternion = standby && standby.quaternion
+        ? new THREE.Quaternion().fromArray(standby.quaternion.evaluate(time)) : pose.quaternion;
+      const scale = standby && standby.scale
+        ? new THREE.Vector3().fromArray(standby.scale.evaluate(time)) : pose.scale;
+      result.position = Math.max(result.position, node.position.distanceTo(pose.position));
+      const rotation = node.quaternion.angleTo(quaternion);
+      const scaleOffset = node.scale.distanceTo(scale);
+      if (rotation > result.rotation) { result.rotation = rotation; result.rotationNode = node.name; }
+      if (scaleOffset > result.scale) { result.scale = scaleOffset; result.scaleNode = node.name; }
+    }
+    return result;
   }
   function makeExprPlayback(clip, hold) {
     return {
@@ -1515,15 +1580,18 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     // 验收/排查用：当前包络与取景参数 + GL 渲染器/性能模式（弱机排障让用户发这个）
     debugInfo() {
       const effMode = perfMode === 'auto' ? (softGL ? 'saver' : 'high') : perfMode;
-      let eyeMaxOffset = 0;
-      if (defaultEyePose) {
-        for (const [node, pose] of defaultEyePose) {
-          eyeMaxOffset = Math.max(eyeMaxOffset, node.position.distanceTo(pose.position));
-        }
-      }
+      const eye = measureEyeOffsets();
+      const eyeResidual = measureEyeOffsets(true);
       return { envBox, restTop, PX, petSize, win: [window.innerWidth, window.innerHeight],
         chainRunning, procRunning: !!curAction, moving: !!(moveLoopAction || moveStarting), animFrozen,
-        eyeMaxOffset: Number(eyeMaxOffset.toFixed(8)),
+        eyeMaxOffset: Number(eye.position.toFixed(8)),
+        eyeMaxRotationOffset: Number(eye.rotation.toFixed(8)),
+        eyeMaxScaleOffset: Number(eye.scale.toFixed(8)),
+        eyeMaxPositionResidual: Number(eyeResidual.position.toFixed(8)),
+        eyeMaxRotationResidual: Number(eyeResidual.rotation.toFixed(8)),
+        eyeMaxScaleResidual: Number(eyeResidual.scale.toFixed(8)),
+        eyeMaxRotationNode: eyeResidual.rotationNode,
+        eyeMaxScaleNode: eyeResidual.scaleNode,
         exprHold: !!exprHold, exprClip: exprPlayback ? exprPlayback.clip.name : null,
         exprTime: exprPlayback ? Number(Math.min(exprPlayback.time, exprPlayback.clip.duration).toFixed(3)) : 0,
         exprRunning: !!exprPlayback,
@@ -1533,6 +1601,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
         exprDuration: exprPlayback ? exprPlayback.clip.duration : 0,
         standbyRunning: standbyAction ? standbyAction.isRunning() : false,
         standbyWeight: standbyAction ? Number(standbyAction.getEffectiveWeight().toFixed(3)) : 0,
+        standbyTime: standbyAction ? Number(standbyAction.time.toFixed(3)) : 0,
         glRenderer: glRendererStr, softGL, perfMode, effMode, effSSAA,
         fpsCap: frameInterval ? Math.round(1000 / frameInterval) : 60, frameCount };
     },
