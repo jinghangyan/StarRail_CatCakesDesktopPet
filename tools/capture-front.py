@@ -36,7 +36,8 @@ _ws = None
 
 def connect():
     global _ws
-    tabs = json.load(urllib.request.urlopen(CDP + '/json'))
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    tabs = json.load(opener.open(CDP + '/json'))
     pet = next(t for t in tabs if t.get('type') == 'page' and 'index.html' in t.get('url', ''))
     _ws = websocket.create_connection(pet['webSocketDebuggerUrl'], suppress_origin=True, timeout=30)
     cmd('Page.enable')

@@ -3,7 +3,7 @@
 # 路径哈希用骨架层级暴破（CRC32 = zlib.crc32，路径相对 prefab 根）
 import json, struct, zlib, re, sys, os
 
-GLB = os.path.expanduser('~/cat-pet/tools/import5/assets/asbres/characters/npc/special/ruanmadecake/Art_NPC_Special_RuanMadeCake_00.glb')
+GLB = os.path.expanduser('~/Projects/software/cat-pet/tools/import5/assets/asbres/characters/npc/special/ruanmadecake/Art_NPC_Special_RuanMadeCake_00.glb')
 
 def build_crcmap():
     with open(GLB, 'rb') as fh:
@@ -33,9 +33,9 @@ def parse_curves(text, section, ncomp):
         pm = re.search(r'path: (\S+)', block)
         if not pm: continue
         keys = []
-        for km in re.finditer(r'time: ([-\d.e]+)\n\s+value: \{([^}]+)\}', block):
+        for km in re.finditer(r'time: ([-+\d.eE]+)\n\s+value: \{([^}]+)\}', block):
             t = float(km.group(1))
-            comps = dict(re.findall(r'(\w+): ([-\d.e]+)', km.group(2)))
+            comps = dict(re.findall(r'(\w+): ([-+\d.eE]+)', km.group(2)))
             order = ['x', 'y', 'z', 'w'][:ncomp]
             keys.append((t, [float(comps[c]) for c in order]))
         if keys: curves.append((pm.group(1), keys))
@@ -43,6 +43,8 @@ def parse_curves(text, section, ncomp):
 
 def convert(anim_path, out_path, clip_name):
     text = open(anim_path, encoding='utf-8').read()
+    stop_match = re.search(r'^    m_StopTime: ([-+\d.eE]+)$', text, re.M)
+    stop_time = float(stop_match.group(1)) if stop_match else None
     tracks = []
     unresolved = set()
     for section, ncomp, suffix, ttype in [
@@ -93,8 +95,10 @@ def convert(anim_path, out_path, clip_name):
             else:
                 times = [k[0] for k in keys]
                 values = [v for k in keys for v in k[1]]
+            if stop_time is not None:
+                times = [min(t, stop_time) for t in times]
             tracks.append({'name': f'{node}.{suffix}', 'type': ttype, 'times': times, 'values': values})
-    dur = max((t['times'][-1] for t in tracks), default=0)
+    dur = stop_time if stop_time is not None else max((t['times'][-1] for t in tracks), default=0)
     clip = {'name': clip_name, 'duration': dur, 'tracks': tracks, 'blendMode': 2500, 'uuid': '00000000-0000-0000-0000-000000000001'}
     json.dump(clip, open(out_path, 'w'), separators=(',', ':'))
     print(f'{os.path.basename(anim_path)}: tracks={len(tracks)} dur={dur:.2f}s unresolved={sorted(unresolved) or "无"} -> {out_path}')

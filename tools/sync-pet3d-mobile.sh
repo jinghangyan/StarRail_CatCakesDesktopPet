@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 DST=mobile/assets/pet3d
 mkdir -p "$DST/models"
 
-cp desktop/renderer/pet3d.js "$DST/"
+cp desktop/renderer/pet3d.js desktop/renderer/official-shader.js "$DST/"
 cp desktop/renderer/models/cake.glb desktop/renderer/models/anims.json desktop/renderer/models/skinparams.json "$DST/models/"
 rm -rf "$DST/models/anims" && cp -R desktop/renderer/models/anims "$DST/models/"
 rm -rf "$DST/vendor" && cp -R desktop/renderer/vendor "$DST/"

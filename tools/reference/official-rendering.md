@@ -31,7 +31,7 @@
 
 - **眼镜/眼罩的部件显隐已查明（2026-11-30）**：不是额外配件网格。`Body` 的 `COLOR_0.r` 用位掩码标记部件：身体 `1/255`、右眼 `2/255`、左眼 `4/255`；官方材质 `_ShowPartID` 控制对应位显隐（现有变体也能看到 `1`/`3` 的实际配置）。原生程序另有 `RPG.Client.SpaceZooUtils.ApplyToMaterial(RuanMadeCakeFeatureConfig…, Material)` 入口。桌宠按官方图鉴为蜂蜜骰子设 `showPartID=1`、薄荷提拉咪设 `3`，在套描边/流光壳前过滤对应索引，眼球/瞳孔/高光叠层一起隐藏，身体不受影响。完整 IL2CPP 方法转储暂受 MHY 加密 metadata 阻挡，以上结论来自模型/材质观察与图鉴对照，不宣称已还原该函数全部逻辑。
 - **官方动画/表情已补齐（2026-09-10）**：全量 GLB 剪辑已接入，含 StandBy、Roar、Talk、Jump、Hit、Move、Blink、CloseEye 等；此处保留的历史缺口记录不再代表现状。`DefaultEye` 是 0 秒、0 轨道的空剪辑，不能用于睁眼复位。
-- **闭眼穿模与表情层修正（2026-11-30）**：当前 `cake.glb` 左右各 96 个瞳孔/高光顶点绑到 `Eyelid_All`，但官方 Blink/Close01 通过 `Eyelid_pupil` 的 TRS/缩放收瞳，运行时需纠正这 192 个顶点绑定。`Close01_Eye` 是 0 秒静态姿势，Blink 是 0.133 秒/5 关键帧；双 AnimationMixer 会被 StandBy 抢写 rotation/scale，因此桌宠在主 mixer 后直接采样表情轨道，结束恢复每猫首次加载记录的睁眼基准，缓存复用时也先恢复。
+- **闭眼穿模与表情层修正（2026-11-30，2026-12-21 再修正）**：`cake.glb` 每侧 96 个 Eyelid_All 顶点包含 64 个深色瞳孔/高光与 32 个黄色眼部，不能只按骨骼名整组改绑。当前只把每侧 64 个深色顶点改到 `Eyelid_pupil`，黄色区域继续跟随 Eyelid_All。表情在主 mixer 后采样，结束恢复每猫首次加载记录的睁眼基准，缓存复用时也先恢复。旧 GLB Blink 的 0.133 秒/5 关键帧已替换为官方源 0.15 秒/207 轨；本地播放节奏另见 `official-animation.md`。
 - 描边壳 vs 我们的流光壳：官方描边是**常时显示**的深色细边；我们的流光是交互时的彩色发光——两者不冲突，可以共存（两个壳或一个 shader 两个模式）。
 
 ## 2026-12-21 当前 iOS 包补充证据
@@ -44,11 +44,12 @@
 
 ## Metal → LLVM IR 已验证（2026-12-21）
 
-- Shader 名：`miHoYo/CRP_Character/CharacterNPCBase`；CustomEditor：`RPG.Editor.CharacterNPCBaseShaderGUI`。属性表 147 项、1 个 SubShader、5 个 Pass；126 个代码变体（17 MetalVS / 109 MetalFS）。
+- Shader 名：`miHoYo/CRP_Character/CharacterNPCBase`；CustomEditor：`RPG.Editor.CharacterNPCBaseShaderGUI`。属性表 147 项、1 个 SubShader、5 个 Pass；126 个代码变体。精确映射为 VS `0–3/100–103/108/110–113/118–121`，FS `4–99/104–107/109/114–117/122–125`；详见 `official-shader-variants.md`。
 - 当前 iOS 对象可按 `ShaderPlatformInfos` 表切分，用 64KiB 字典做 LZ4 解压，再从 MTLB 提取 AIR。`tools/decode-shader-variant.py` 已实现该路径，校验输出长度、`0xf00dcafe`、MTLB 长度和程序内 HASH。
 - 变体 0（vertex）：程序 31352 字节，AIR wrapper 30960 字节，SHA-256 `b0a6dc14baf1b8ac0af987abb6375f275ff1d9a597a6b67dc209a7a424f4195b`；`xcrun clang` 成功生成 LLVM IR。
 - 变体 1（同为 vertex）：程序 32221 字节，AIR wrapper 31840 字节，SHA-256 `ddfd4b3bfd4859b88cc551ae8065d0cabaabf2077aad27c92a641ac62da513ef`；`xcrun clang` 成功生成 LLVM IR。注意它不是 fragment。
-- 变体 17（首个 fragment）：AIR wrapper 51600 字节，SHA-256 `8343e9768c7f9e93ca61b4a81c6e9558b70dbb4044bf1a9a7ee7266fdeff21f3`；`xcrun clang` 成功生成 LLVM IR。变体 0/1/17 的 AIR 和对应 `.ll`/manifest 均保存在忽略目录 `tools/assetmap-ios/official-v4/variants/`。重复命令：`python3 tools/decode-shader-variant.py tools/assetmap-ios/official-v4/Shader-687829150442288869.dat --index 17 --out-dir <新目录> --emit-ll`。
+- 变体 4（首个 fragment，`LightingGBuffer`）：AIR wrapper 49120 字节，SHA-256 `602d1d79e944d163c86af658b8feee75b67835dc638943a78cdb263c997c04d1`；变体 17 属于 FS12 组的 `+5`，带 batch、fragment clip 和 dual-face，不能作为最简基础变体。变体 0/1/17 的 AIR 和对应 `.ll`/manifest 均保存在忽略目录 `tools/assetmap-ios/official-v4/variants/`。重复命令：`python3 tools/decode-shader-variant.py tools/assetmap-ios/official-v4/Shader-687829150442288869.dat --index 4 --out-dir <新目录> --emit-ll`。
 - Shader 默认属性与材质覆盖值必须分开：默认 `_ShowPartID=0`、`_ShadowThreshold=0.55`、`_ShadowFeather=0.05`、`_OutlineWidth=0.1`、`_SpecularShininess=10`；实际猫糕材质仍以自己的 `_ShowPartID`、0.5/0.01/0.03 等参数为准。
-- 尚未完成：把 5 个 Pass/keywords 与 126 个代码变体对应起来；24 个 fragment 变体的额外校验；AIR→GLSL 语义移植和画面级验证。102 个变体已通过 LZ4/MTLB/AIR 校验，46/47 输出长度匹配但 AIR 哈希不匹配，另 22 个需要继续确认字典/块语义。
-- 当前可执行切片：选择一个已通过哈希且对应实际材质的 fragment 变体，以生成的 LLVM IR 为依据移植 GLSL；不是恢复原始 MSL/HLSL 源文本，也不宣称全 126 变体已完成。
+- 尚未完成：24 个特殊变体的额外校验、AIR→GLSL 语义移植和画面级验证。102 个变体已通过 LZ4/MTLB/AIR 校验，46/47 输出长度匹配但 AIR 哈希不匹配，另 22 个需要继续确认字典/块语义。
+- FS4 函数体与 `!20`/`!22` 参数表、TBAA 已交叉核对。`_ShadowThreshold` 在 IR 中为 `%223`，`_ShadowFeather` 为 `%225`，`_BrightDiffuseColor` / `_ShadowDiffuseColor` 分别在非区域 0 的 `%237` / `%248`；区域 0 改用 `_CustomSkinLightColor` / `_CustomSkinDarkColor`。半 Lambert 为 `clamp(dot(N,L)*0.5+0.5,0,1)`，主贴图 G 通道参与遮罩，阴影图结果参与 `S`，核心为 `smoothstep(1-T-F,1-T,x*M*S)`，随后在实际明暗颜色间插值。M/S 不能简化成同一个常数。
+- FS4 还包含场景阴影、环境高度渐变、Rim 和三个 GBuffer 输出。当前可执行切片是以 VS0+FS4、VS100+FS104 为依据做桌宠 GLSL 语义移植；不是恢复原始 MSL/HLSL 源文本，也不宣称全 126 变体或完整 Unity 渲染管线已完成。

@@ -6,8 +6,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
 import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
+import { createOfficialBodyMaterial, createOfficialOutlineMaterial } from './official-shader.js';
 
 (function () {
+  const V4_EXPERIMENT = new URLSearchParams(location.search).get('v4') === '1';
+  const ORIGINAL_BINDINGS = new URLSearchParams(location.search).get('originalBindings') === '1';
   const diag = (name, details) => window.diagEvent && window.diagEvent(name, details);
   console.time('[pet3d] 启动→首帧');
   const stage = document.getElementById('stage');
@@ -242,6 +245,11 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
   }
 
   function makeToonMaterial(tex, vp) {
+    if (V4_EXPERIMENT) {
+      const mat = createOfficialBodyMaterial(THREE, tex, vp, SKIN_VERT_HEAD, SKIN_VERT_BODY);
+      toonMats.push(mat);
+      return mat;
+    }
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         map: { value: tex },
@@ -293,6 +301,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
   // 官方描边：inverted hull，BackSide 沿法线外扩，每变体 outlineColor，常时显示
   // 用 MeshBasicMaterial + onBeforeCompile 注入外扩（内建材质蒙皮管线最稳）
   function makeOutlineMaterial(vp) {
+    if (V4_EXPERIMENT) return createOfficialOutlineMaterial(THREE, vp, SKIN_VERT_HEAD, SKIN_VERT_BODY);
     const mat = new THREE.MeshBasicMaterial({
       // 用户反馈官方暗红棕 rgb(50,0,5) 在深色壳上显脏：统一压成近黑深紫 #1a0a14
       // （2.0 webp 那种「有边但不抢戏」）；setRGB 带 SRGBColorSpace 保证显示原色
@@ -369,7 +378,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
           return gltf;
         })
         .catch(() => gltfLoader.loadAsync('cake://models/cake.glb').then((gltf) => {
-          const repaired = repairPupilBindings(gltf.scene);
+          const repaired = ORIGINAL_BINDINGS ? 0 : repairPupilBindings(gltf.scene);
           diag('model.base.ready', { source: 'cake.glb', animations: gltf.animations.length, repairedPupilVertices: repaired });
           console.log('[pet3d] 基础模型 cake.glb 加载成功（无 cake-full.glb）');
           return gltf;
@@ -379,13 +388,14 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     return baseModelP;
   }
 
-  // 官方闭眼/眨眼通过 pupil 骨骼缩放收起瞳孔和高光。
-  // 当前 cake.glb 把这 96 个顶点绑到了同级 Eyelid_All，导致 pupil 轨道空转；只修复这一明确绑定。
+  // 每侧 96 个 Eyelid_All 顶点中，64 个深色瞳孔/高光顶点跟随 pupil，
+  // 其余 32 个黄色眼部顶点必须继续跟随 Eyelid_All，否则半闭时黄色区域会一起缩错。
   function repairPupilBindings(obj) {
     let repaired = 0;
     obj.traverse((o) => {
       if (!o.isSkinnedMesh) return;
       const attr = o.geometry.getAttribute('skinIndex');
+      const uv = o.geometry.getAttribute('uv');
       if (!attr) return;
       for (const side of ['L', 'R']) {
         const all = o.skeleton.bones.findIndex((b) => b.name === `${side}_Eyelid_All_JNT`);
@@ -395,10 +405,10 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
         for (let v = 0; v < attr.count; v++) {
           for (let k = 0; k < 4; k++) {
             if (attr.getComponent(v, k) === pupil) return;
-            if (attr.getComponent(v, k) === all) vertices.add(v);
+            if (attr.getComponent(v, k) === all && (!uv || uv.getX(v) < 0.1)) vertices.add(v);
           }
         }
-        if (vertices.size !== 96) continue;
+        if (vertices.size !== 64) continue;
         for (const v of vertices) {
           for (let k = 0; k < 4; k++) {
             if (attr.getComponent(v, k) === all) attr.setComponent(v, k, pupil);
@@ -503,7 +513,10 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
   function loadAnimClip(key) {
     if (!animClipCache.has(key)) {
       animClipCache.set(key, loadAnimManifest().then(async (mf) => {
-        const rel = mf && mf[key];
+        let rel = mf && mf[key];
+        if (key === 'Blink') rel = 'anims/blink-official.json';
+        if (key === 'CloseEye') rel = 'anims/close-eye-official.json';
+        if (key === 'DefaultEye') rel = 'anims/default-eye-official.json';
         if (!rel) return null;
         // 支持 "文件.glb#剪辑名"：一个 GLB 装多条剪辑时按名挑选；不带 # 则按 key 匹配或取第一条
         const hashIdx = rel.indexOf('#');
@@ -687,6 +700,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     exprPlayback = null;
     exprHold = null;
     defaultEyePose = null;
+    defaultLayerTracks = null;
     moveLoopAction = null;
     clearTimeout(blinkTimer);
     modelRoot.clear();
@@ -929,6 +943,37 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
   let exprPlayback = null;
   let exprHold = null;
   let defaultEyePose = null;
+  let defaultLayerTracks = null;
+  const BLINK_PLAYBACK_SCALE = 3;
+  const BLINK_CLOSED_HOLD = 0.65;
+  const BLINK_CLOSED_SOURCE_TIME = 4 / 60;
+  function expressionDuration(clip, playbackScale) {
+    return clip.duration * playbackScale + (clip === officialClips.Blink ? BLINK_CLOSED_HOLD : 0);
+  }
+  function expressionSourceTime(playback, elapsed) {
+    if (playback.clip !== officialClips.Blink) return Math.min(elapsed / playback.playbackScale, playback.clip.duration);
+    const closeElapsed = BLINK_CLOSED_SOURCE_TIME * playback.playbackScale;
+    if (elapsed <= closeElapsed) return elapsed / playback.playbackScale;
+    if (elapsed <= closeElapsed + BLINK_CLOSED_HOLD) return BLINK_CLOSED_SOURCE_TIME;
+    return Math.min(BLINK_CLOSED_SOURCE_TIME + (elapsed - closeElapsed - BLINK_CLOSED_HOLD) / playback.playbackScale, playback.clip.duration);
+  }
+  function expressionElapsedTime(playback, sourceTime) {
+    const t = Math.max(0, Math.min(sourceTime, playback.clip.duration));
+    return t * playback.playbackScale + (playback.clip === officialClips.Blink && t > BLINK_CLOSED_SOURCE_TIME ? BLINK_CLOSED_HOLD : 0);
+  }
+  function applyOfficialDefaultLayer() {
+    if (exprPlayback || !currentEntry || !officialClips.DefaultEye) return;
+    if (!defaultLayerTracks) {
+      defaultLayerTracks = [];
+      for (const track of officialClips.DefaultEye.tracks) {
+        const binding = new THREE.PropertyBinding(currentEntry.inner, track.name);
+        binding.bind();
+        if (!binding.node) continue;
+        defaultLayerTracks.push({ binding, value: track.createInterpolant().evaluate(0) });
+      }
+    }
+    for (const track of defaultLayerTracks) track.binding.setValue(track.value, 0);
+  }
   function captureDefaultEyePose(clip) {
     const pose = new Map();
     if (!clip) return pose;
@@ -946,6 +991,7 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
   function makeExprPlayback(clip, hold) {
     return {
       clip, hold, time: 0,
+      playbackScale: clip === officialClips.Blink ? BLINK_PLAYBACK_SCALE : 1,
       tracks: clip.tracks.map((track) => {
         const binding = new THREE.PropertyBinding(currentEntry.inner, track.name);
         binding.bind();
@@ -976,22 +1022,24 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     exprHold = null;
   }
   function applyExprPlayback(dt) {
+    applyOfficialDefaultLayer();
     if (!exprPlayback) return;
     const p = exprPlayback;
     p.time += dt;
-    const t = p.clip.duration > 0 ? Math.min(p.time, p.clip.duration) : 0;
+    const t = p.clip.duration > 0 ? expressionSourceTime(p, p.time) : 0;
     for (const track of p.tracks) track.binding.setValue(track.interpolant.evaluate(t), 0);
-    if (!p.hold && p.time >= p.clip.duration) restoreExprPlayback('finished');
+    if (!p.hold && p.time >= expressionDuration(p.clip, p.playbackScale)) restoreExprPlayback('finished');
   }
   function playExpr(clip, hold) {
     if (!currentEntry || !clip) return;
     restoreExprPlayback('interrupt');
     exprPlayback = makeExprPlayback(clip, hold);
     exprHold = hold ? exprPlayback : null;
-    diag('expression.start', { clip: clip.name, duration: clip.duration, hold, tracks: clip.tracks.length });
+    diag('expression.start', { clip: clip.name, duration: clip.duration,
+      playbackDuration: expressionDuration(clip, exprPlayback.playbackScale), hold, tracks: exprPlayback.tracks.length });
   }
   function setExpression(key) { playExpr(officialClips[key], true); }
-  // 复位时恢复官方睁眼基准并交还 StandBy；DefaultEye 是空剪辑，不能用于复位。
+  // 复位时恢复官方睁眼基准并交还 StandBy；旧 GLB 的 DefaultEye 是 0 轨道转换结果，不能用于复位。
   function clearExpression() { restoreExprPlayback('clear'); }
 
   // 官方眨眼：每 3~7 秒播一次（表情层覆写；保持表情期间跳过）
@@ -1468,6 +1516,14 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     // 表情层：眯眼笑等保持表情（'CloseEye'），复位回待机眼睑
     setExpression,
     clearExpression,
+    setExpressionTime(key, time) {
+      const clip = officialClips[key];
+      if (!clip || !currentEntry) return false;
+      if (!exprPlayback || exprPlayback.clip !== clip) playExpr(clip, true);
+      exprPlayback.time = expressionElapsedTime(exprPlayback, Number(time) || 0);
+      applyExprPlayback(0);
+      return true;
+    },
     // 官方剪辑是否可用（接线方降级用）
     hasClip(key) { return !!officialClips[key]; },
     // 拖动窗口走路：interact.js 在拖动开始/结束时调，拖动中每个位移调 dragPulse
@@ -1493,19 +1549,33 @@ import { clone as skeletonClone } from './vendor/three/utils/SkeletonUtils.js';
     // 验收/排查用：当前包络与取景参数 + GL 渲染器/性能模式（弱机排障让用户发这个）
     debugInfo() {
       const effMode = perfMode === 'auto' ? (softGL ? 'saver' : 'high') : perfMode;
-      return { envBox, restTop, PX, petSize, win: [window.innerWidth, window.innerHeight],
+      return { v4Experiment: V4_EXPERIMENT, originalBindings: ORIGINAL_BINDINGS, envBox, restTop, PX, petSize, win: [window.innerWidth, window.innerHeight],
         chainRunning, procRunning: !!curAction, moving: !!(moveLoopAction || moveStarting), animFrozen,
         exprHold: !!exprHold, exprClip: exprPlayback ? exprPlayback.clip.name : null,
-        exprTime: exprPlayback ? Number(Math.min(exprPlayback.time, exprPlayback.clip.duration).toFixed(3)) : 0,
+        exprTime: exprPlayback ? Number(expressionSourceTime(exprPlayback, exprPlayback.time).toFixed(3)) : 0,
+        exprElapsed: exprPlayback ? Number(exprPlayback.time.toFixed(3)) : 0,
         exprRunning: !!exprPlayback,
         exprWeight: exprPlayback ? 1 : 0,
         exprEnabled: !!exprPlayback,
         exprPaused: false,
-        exprDuration: exprPlayback ? exprPlayback.clip.duration : 0,
+        exprDuration: exprPlayback ? expressionDuration(exprPlayback.clip, exprPlayback.playbackScale) : 0,
+        defaultLayerTracks: defaultLayerTracks ? defaultLayerTracks.length : 0,
         standbyRunning: standbyAction ? standbyAction.isRunning() : false,
         standbyWeight: standbyAction ? Number(standbyAction.getEffectiveWeight().toFixed(3)) : 0,
         glRenderer: glRendererStr, softGL, perfMode, effMode, effSSAA,
         fpsCap: frameInterval ? Math.round(1000 / frameInterval) : 60, frameCount };
+    },
+    eyeState(all = false) {
+      const nodes = [];
+      if (!currentEntry) return nodes;
+      const names = all && officialClips.DefaultEye
+        ? new Set(officialClips.DefaultEye.tracks.map((track) => track.name.slice(0, track.name.lastIndexOf('.')))) : null;
+      currentEntry.inner.traverse((node) => {
+        if (all ? !names.has(node.name) : !/Eyelid_(pupil|All)_JNT$/.test(node.name)) return;
+        nodes.push({ name: node.name,
+          position: node.position.toArray(), quaternion: node.quaternion.toArray(), scale: node.scale.toArray() });
+      });
+      return nodes;
     },
     // 官方动画验收用：已加载剪辑清单 + 动作语义映射（实机观感校准后改 OFFICIAL_ACTION_MAP）
     anims() {
