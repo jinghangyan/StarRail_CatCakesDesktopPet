@@ -5,9 +5,9 @@
 一只（其实是 29 只）住在电脑桌面上的猫猫糕，**官方模型 3D 实时渲染**（卡通描边 + 官方动作），支持 **Windows** 和 **macOS**。可以点它、rua 它、看它伸懒腰，还能和朋友联机互戳——对方手机上点一下，你桌上的猫猫糕就会发光、喵一声、说句话。
 
 ![平台](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Android%20%7C%20iOS(PWA)-blue)
-![桌面端](https://img.shields.io/badge/桌面端-v3.1.0-ff8fa3)
+![桌面端](https://img.shields.io/badge/桌面端-v3.3.0-ff8fa3)
 ![手机稳定版](https://img.shields.io/badge/手机稳定版-v2.1.0-8fb3ff)
-![Android 3D预览](https://img.shields.io/badge/Android%203D预览-v3.1.0-8fb3ff)
+![Android 3D预览](https://img.shields.io/badge/Android%203D预览-v3.3.0-8fb3ff)
 
 ## ✨ 功能一览
 
@@ -22,7 +22,9 @@
 
 - 大小随心：四档预设大小 + 拖角自由拉伸
 - 流光换色：彩虹 / 鎏金 / 樱花粉 / 冰蓝 / 星紫
-- 叫声更换：7 个预设叫声 + 导入自己的音频
+- 气泡设置：开关、60% ~ 150% 大小、2 ~ 12 秒显示时长
+- 叫声更换：7 个预设叫声 + 导入自己的音频，支持开关和音量调节
+- 更新提醒：启动时自动检查正式版，可关闭，也可手动检查
 - 状态栏托盘：不占 Dock / 任务栏，顶部状态栏（macOS）或右下角托盘（Windows）一个小图标管全部
 
 **📡 联机玩法（可选）**
@@ -104,7 +106,7 @@ flutter build apk    # 打包 Android APK
 
 四端（macOS / Windows / Android / iOS 网页版）共用同一版本号，Release 以 `vX.Y.Z` 打 tag。
 
-> 例外：手机端 3D 化完成前，手机端（2D 线）单独走 2.x 版本号（当前稳定版 v2.1.0）；桌面端 v3.0.0 起为 3D 版，Android 3D 当前为 v3.1.0 预览版。手机端 3D 化落地后回归同号。
+> 例外：手机端 3D 化完成前，手机端（2D 线）单独走 2.x 版本号（当前稳定版 v2.1.0）；桌面端 v3.0.0 起为 3D 版，Android 3D 当前为 v3.3.0 预览版。手机端 3D 化落地后回归同号。
 
 ---
 

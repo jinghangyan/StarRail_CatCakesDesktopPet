@@ -108,10 +108,26 @@
 
   <div class="item">
     <div>
+      气泡显示时长 <span id="bubbleDurationVal"></span>
+      <div class="desc">点击和联机消息的气泡统一按此时长消失（2 ~ 12 秒）</div>
+    </div>
+    <input type="range" id="bubbleDuration" min="2" max="12" step="1" style="width:150px" />
+  </div>
+
+  <div class="item">
+    <div>
       播放猫叫
       <div class="desc">关闭后，点击和联机互动保持安静</div>
     </div>
     <input type="checkbox" id="soundEnabled" class="switch" />
+  </div>
+
+  <div class="item">
+    <div>
+      猫叫音量 <span id="soundVolumeVal"></span>
+      <div class="desc">调整预设和自定义叫声的音量，修改后立即生效</div>
+    </div>
+    <input type="range" id="soundVolume" min="0" max="1" step="0.05" style="width:150px" />
   </div>
 
   <div class="item" style="flex-direction:column;align-items:flex-start;gap:8px">
@@ -222,6 +238,14 @@
 
   <div class="item">
     <div>
+      启动时自动检查更新
+      <div class="desc">发现新正式版时显示系统通知，点击通知打开下载页</div>
+    </div>
+    <input type="checkbox" id="autoCheckUpdate" class="switch" />
+  </div>
+
+  <div class="item">
+    <div>
       软件更新
       <div class="desc" id="updateStatus">手动检查 GitHub 正式版，不包含预览版</div>
     </div>
@@ -272,6 +296,13 @@
       $('bubbleScale').value = cfg.bubbleScale ?? 1;
       $('bubbleScale').disabled = !$('showBubble').checked;
       $('bubbleScaleVal').textContent = Math.round(Number($('bubbleScale').value) * 100) + '%';
+      $('bubbleDuration').value = cfg.bubbleDuration ?? 5;
+      $('bubbleDuration').disabled = !$('showBubble').checked;
+      $('bubbleDurationVal').textContent = $('bubbleDuration').value + ' 秒';
+      $('soundVolume').value = cfg.soundVolume ?? 1;
+      $('soundVolume').disabled = !$('soundEnabled').checked;
+      $('soundVolumeVal').textContent = Math.round(Number($('soundVolume').value) * 100) + '%';
+      $('autoCheckUpdate').checked = cfg.autoCheckUpdate !== false;
       glowColor = cfg.glowColor || 'rainbow';
       $('gradeSat').value = cfg.gradeSat ?? 1.25;
       $('gradeGamma').value = cfg.gradeGamma ?? 1.22;
@@ -306,15 +337,35 @@
 
     $('showBubble').onchange = () => {
       $('bubbleScale').disabled = !$('showBubble').checked;
+      $('bubbleDuration').disabled = !$('showBubble').checked;
       window.api.setPrefs({ showBubble: $('showBubble').checked });
     };
-    $('soundEnabled').onchange = () => window.api.setPrefs({ soundEnabled: $('soundEnabled').checked });
+    $('soundEnabled').onchange = () => {
+      $('soundVolume').disabled = !$('soundEnabled').checked;
+      window.api.setPrefs({ soundEnabled: $('soundEnabled').checked });
+    };
+    $('autoCheckUpdate').onchange = () => window.api.setPrefs({ autoCheckUpdate: $('autoCheckUpdate').checked });
     let bubbleScaleTimer = null;
     $('bubbleScale').oninput = () => {
       const value = Number($('bubbleScale').value);
       $('bubbleScaleVal').textContent = Math.round(value * 100) + '%';
       clearTimeout(bubbleScaleTimer);
       bubbleScaleTimer = setTimeout(() => window.api.setPrefs({ bubbleScale: value }), 100);
+    };
+
+    let bubbleDurationTimer = null;
+    $('bubbleDuration').oninput = () => {
+      const value = Number($('bubbleDuration').value);
+      $('bubbleDurationVal').textContent = value + ' 秒';
+      clearTimeout(bubbleDurationTimer);
+      bubbleDurationTimer = setTimeout(() => window.api.setPrefs({ bubbleDuration: value }), 100);
+    };
+    let soundVolumeTimer = null;
+    $('soundVolume').oninput = () => {
+      const value = Number($('soundVolume').value);
+      $('soundVolumeVal').textContent = Math.round(value * 100) + '%';
+      clearTimeout(soundVolumeTimer);
+      soundVolumeTimer = setTimeout(() => window.api.setPrefs({ soundVolume: value }), 100);
     };
 
     $('checkUpdate').onclick = async () => {

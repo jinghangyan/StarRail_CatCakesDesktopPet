@@ -157,7 +157,7 @@
       window.cakeAction();
       window.cakeGlow(1500);
       window.playMeow();
-      window.showPetBubble(randomPhrase(), 2000);
+      window.showPetBubble(randomPhrase());
     }
     dragging = false;
   });

@@ -11,10 +11,13 @@
   const bubble = document.getElementById('bubble');
   let bubbleTimer = null;
   let bubbleEnabled = true;
+  let bubbleDuration = 5000;
 
   function applyBubbleCfg(cfg) {
     bubbleEnabled = cfg.showBubble !== false;
     const scale = Math.min(1.5, Math.max(0.6, Number(cfg.bubbleScale) || 1));
+    const duration = Number(cfg.bubbleDuration);
+    bubbleDuration = Math.min(12, Math.max(2, Number.isFinite(duration) ? duration : 5)) * 1000;
     document.documentElement.style.setProperty('--bubble-scale', scale.toFixed(2));
     if (!bubbleEnabled) {
       clearTimeout(bubbleTimer);
@@ -40,12 +43,12 @@
     window.api.dismissHint();
   };
 
-  function showBubble(text, ms) {
+  function showBubble(text) {
     if (!bubbleEnabled) return;
     bubble.textContent = text;
     bubble.classList.add('show');
     clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(() => bubble.classList.remove('show'), ms || 5000);
+    bubbleTimer = setTimeout(() => bubble.classList.remove('show'), bubbleDuration);
   }
 
   // 暴露给 interact.js（本地点击猫猫糕时触发）
@@ -82,14 +85,14 @@
       } else if (window.cakeAction) window.cakeAction();
       window.playMeow();
       window.cakeGlow(3000);
-      showBubble(`✨ ${name} 戳了戳你`, 4000);
+      showBubble(`✨ ${name} 戳了戳你`);
       notify('桌宠猫猫糕', `${name} 向你发送了提醒`);
     } else {
       // 收到文字消息 = 说话动作（Talk01）；剪辑缺失或 2D 模式退回随机动作
       if (!pet || !pet.play('Talk01')) { if (window.cakeAction) window.cakeAction(); }
       window.playMeow();
       window.cakeGlow(2000);
-      showBubble(`${name}: ${row.content}`, 8000);
+      showBubble(`${name}: ${row.content}`);
       notify(`桌宠猫猫糕 - ${name}`, row.content);
     }
   }

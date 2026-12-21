@@ -19,7 +19,7 @@
   };
 
   // ---- 猫叫：7 个预设（meows/meow1~7.m4a）+ 用户自定义导入 ----
-  let meowCfg = { meow: 'preset1', customMeowFile: null, soundEnabled: true, _userData: '' };
+  let meowCfg = { meow: 'preset1', customMeowFile: null, soundEnabled: true, soundVolume: 1, _userData: '' };
   const audioCache = {};
 
   function meowSrc() {
@@ -40,6 +40,7 @@
       audioCache[src] = a;
     }
     a.currentTime = 0;
+    a.volume = meowCfg.soundVolume;
     a.play().catch(() => { delete audioCache[src]; }); // 文件缺失时安静跳过
   };
 
@@ -49,10 +50,12 @@
       meow: cfg.meow || 'preset1',
       customMeowFile: cfg.customMeowFile,
       soundEnabled: cfg.soundEnabled !== false,
+      soundVolume: Math.min(1, Math.max(0, Number.isFinite(Number(cfg.soundVolume)) ? Number(cfg.soundVolume) : 1)),
       _userData: cfg._userData,
     };
-    if (!meowCfg.soundEnabled) {
-      for (const a of Object.values(audioCache)) { a.pause(); a.currentTime = 0; }
+    for (const a of Object.values(audioCache)) {
+      a.volume = meowCfg.soundVolume;
+      if (!meowCfg.soundEnabled) { a.pause(); a.currentTime = 0; }
     }
   }
   loadMeowCfg();

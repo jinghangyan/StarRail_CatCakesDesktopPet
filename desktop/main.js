@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, net } = require('electron');
+const { app, BrowserWindow, Menu, Notification, ipcMain, net, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -291,7 +291,7 @@ function compareVersions(a, b) {
   }
   return 0;
 }
-ipcMain.handle('update:check', async () => {
+async function checkForUpdates() {
   const current = app.getVersion();
   try {
     const response = await net.fetch('https://api.github.com/repos/jinghangyan/StarRail_CatCakesDesktopPet/releases/latest', {
@@ -309,7 +309,8 @@ ipcMain.handle('update:check', async () => {
     diagMain(`[update] failed ${err.message || err}`);
     return { ok: false, current, error: diagSanitize(err.message || err, 160) };
   }
-});
+}
+ipcMain.handle('update:check', checkForUpdates);
 
 // IPC：导入自定义叫声（拷贝到 userData，打包后也可写）
 ipcMain.handle('meow:pick-file', async () => {
@@ -663,6 +664,18 @@ app.whenReady().then(() => {
   if (process.platform === 'darwin') app.dock.hide();
   createTray();
   createPetWindow();
+  setTimeout(async () => {
+    if (readConfig().autoCheckUpdate === false) return;
+    const result = await checkForUpdates();
+    if (!result.ok || !result.hasUpdate || !Notification.isSupported()) return;
+    const notification = new Notification({
+      title: '发现猫猫糕新版本',
+      body: `v${result.latest} 已发布，点击查看下载页（当前 v${result.current}）`,
+    });
+    notification.on('click', () => shell.openExternal(result.url));
+    notification.show();
+    diagMain(`[update] startup notification latest=${result.latest}`);
+  }, 5000);
   if (process.env.OPEN_ANIMS) openAnims(); // 调试钩子：启动即开动作设置页
   if (process.env.OPEN_SETTINGS) openSettings(); // 调试钩子：启动即开设置页
 
