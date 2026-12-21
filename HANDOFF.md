@@ -1,6 +1,6 @@
 # 桌宠猫猫糕 · 项目交接文档
 
-> 给新会话的 AI/开发者：读完这份文档即可无缝接手。最后更新：2026-11-25
+> 给新会话的 AI/开发者：读完这份文档即可无缝接手。最后更新：2026-12-21
 
 ## 项目是什么
 
@@ -52,9 +52,10 @@ cat-pet/
 
 ## 当前版本与状态
 
+- **当前源码基线（2026-12-21 用户要求回退）**：`99c8ed4` 将全部源码恢复到 `043bd5b`（v3.1.0 官方配件修复稳定版），`f6716a7` 只从 `cdc8f09` 重接气泡开关/大小、叫声开关、检查更新及同文件内的 Windows 拖动修复。桌面/手机 `pet3d.js`、模型和诊断实现与 `043bd5b` 完全一致，不带回后续 Blink、眼部 TRS 或四元数补丁。开发态版本号保持 3.1.0，尚未发布新安装包；GitHub 上 v3.1.1~v3.2.3 Release 仅作历史版本保留。已实测气泡/静音/检查更新、cake14/17 配件截图，`flutter analyze` 与测试通过。
 - 版本号规则：X 大功能 / Y 小功能 / Z 修 bug；tag 为 vX.Y.Z。**例外：手机端 3D 化完成前，手机端（2D 线）单独走 2.x 编号，落地后回归同号**（README 已注明）
 - **项目根目录已迁至 ~/Projects/software/cat-pet，且已在 git 管理下**（main=源码、gh-pages=网页版、release/mobile-2.1.0=手机 2.1.0 发版分支）。推送/GitHub API 用钥匙串里存的 token（40 字符，git push 和 Releases API 均验证可用，不用再问用户要）
-- 当前 Release：**桌面端 v3.0.3**（2026-11-17：深度滑块步进 0.05→0.01，默认值 1.22 不在 0.05 网格上会被吸附）/ **手机端 v2.1.0**（2026-10-15）+ **v3.0.0-preview.1**（3D 预览，GitHub prerelease）/ 网页版已部署 gh-pages v2.1.0
+- GitHub 历史 Release：桌面端 latest 仍为 **v3.2.3**，Android 3D 历史预览为 **v3.2.3-preview.1**；手机 2D 稳定版 v2.1.0、网页版 gh-pages v2.1.0。当前开发源码已按上条回退，不要把这些历史 Release 当作当前源码状态。
 - **手机端 3D 化进行中（BlueStacks 模拟器验收已过，待真机复核）**：WebView（官方 webview_flutter）内嵌桌面 pet3d.js 全套渲染，2D 保留兜底；`mobile/assets/pet3d/`（pet_mobile.html + pet_mobile_glue.js + models(webp 皮肤)/vendor），同步脚本 `tools/sync-pet3d-mobile.sh`（改桌面渲染器后必跑）；预览包在 ~/Desktop/内测/桌宠猫猫糕-3D预览版.apk。**BlueStacks（Android 13, adb 开关需在模拟器设置里手动开）CDP 实测全绿**：3D 渲染观感与桌面端一致（官方卡通渲染+描边+影子）、点按动作+台词气泡、拖动旋转+视角持久化、picker 换猫即时生效、balanced 档 30fps 限帧、webview DevTools（adb forward localabstract:webview_devtools_remote_<pid>）可用。**注意：之前的预览包是坏的**（pet3d 资产没打进去，猫不显示只有影子——根因见坑 31），2026-10-20 已重打好包覆盖内测目录同名文件，群里若发过旧包需重发。PWA/iOS 网页版仍 2D；小组件（v2.1.0 原生代码未动）在 BlueStacks 桌面无法验证（定制桌面不支持），待真机/卓易通用户实测
   - **2026-11-25 发布前收尾**：Android WebView DevTools 已改为仅 `kDebugMode` 构建开启，release 显式关闭（`pet3d_debug_android.dart`）；`flutter analyze`、`flutter test`、`flutter build apk --release` 全过。新 release APK 已覆盖 `~/Desktop/内测/桌宠猫猫糕-3D预览版.apk`（3.0.0+30，SHA-256 `40c4910bbe353f30d1ed91d91b308338036b26db885a7469639483262ef32ab2`）；已核对 41 个 3D 资产全部逐字节入包、29 张 WebP 皮肤齐全、含 Android v2 签名块。BlueStacks 当前无在线设备，本轮未重做交互验收；真机复核仍是正式发版前唯一人工阻断。
   - **2026-11-30 眼镜/眼罩 + 纯白的孩子眼部修复**：逆向官方模型/材质确认 `COLOR_0.r` 是部件位掩码（身体 1、右眼 2、左眼 4），按官方 `_ShowPartID` 机制为蜂蜜骰子设 `showPartID=1`、薄荷提拉咪设 `3`，粉色镜片和眼罩金纹均与官方图鉴一致，正/左右侧视 CDP 截图通过；两套正视缩略图已重截。纯白的孩子偶发睁不开眼已复现并修复：`DefaultEye` 是空剪辑，旧复位链路会留下半闭姿势，不能用于复位，`clearExpression()` 改为停止表情层并交还 StandBy；10 轮打盹/打断压力测试后双眼正常睁开。诊断采样新增 cake/exprClip/exprTime/exprHold/standby/frozen 状态。桌面与手机渲染器已同步，`flutter analyze`/测试/release 构建全过，41 个手机 3D 资产逐字节核验；新内测 APK 已覆盖 `~/Desktop/内测/桌宠猫猫糕-3D预览版.apk`，SHA-256 `933639399d2035d5b4ac6ab9d9eadfb2787dafd75a5a9eeb5d8f8bc0183568ab`。本轮未发 GitHub Release。
