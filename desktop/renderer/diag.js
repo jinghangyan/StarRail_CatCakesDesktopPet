@@ -108,15 +108,6 @@
         exprRunning: d.exprRunning,
         standbyRunning: d.standbyRunning,
         standbyWeight: d.standbyWeight,
-        eyeMaxOffset: d.eyeMaxOffset,
-        eyeMaxRotationOffset: d.eyeMaxRotationOffset,
-        eyeMaxScaleOffset: d.eyeMaxScaleOffset,
-        eyeMaxPositionResidual: d.eyeMaxPositionResidual,
-        eyeMaxRotationResidual: d.eyeMaxRotationResidual,
-        eyeMaxScaleResidual: d.eyeMaxScaleResidual,
-        eyeMaxRotationNode: d.eyeMaxRotationNode,
-        eyeMaxScaleNode: d.eyeMaxScaleNode,
-        standbyTime: d.standbyTime,
         animFrozen: d.animFrozen,
       });
     } catch (e) {

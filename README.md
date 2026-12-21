@@ -5,9 +5,9 @@
 一只（其实是 29 只）住在电脑桌面上的猫猫糕，**官方模型 3D 实时渲染**（卡通描边 + 官方动作），支持 **Windows** 和 **macOS**。可以点它、rua 它、看它伸懒腰，还能和朋友联机互戳——对方手机上点一下，你桌上的猫猫糕就会发光、喵一声、说句话。
 
 ![平台](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Android%20%7C%20iOS(PWA)-blue)
-![桌面端](https://img.shields.io/badge/桌面端-v3.2.3-ff8fa3)
+![桌面端](https://img.shields.io/badge/桌面端-v3.1.0-ff8fa3)
 ![手机稳定版](https://img.shields.io/badge/手机稳定版-v2.1.0-8fb3ff)
-![Android 3D预览](https://img.shields.io/badge/Android%203D预览-v3.2.3-8fb3ff)
+![Android 3D预览](https://img.shields.io/badge/Android%203D预览-v3.1.0-8fb3ff)
 
 ## ✨ 功能一览
 
@@ -22,9 +22,7 @@
 
 - 大小随心：四档预设大小 + 拖角自由拉伸
 - 流光换色：彩虹 / 鎏金 / 樱花粉 / 冰蓝 / 星紫
-- 叫声更换：7 个预设叫声 + 导入自己的音频，也可一键静音
-- 台词气泡：可关闭，大小支持 60%～150% 调整
-- 软件更新：设置页可手动检查 GitHub 正式版更新
+- 叫声更换：7 个预设叫声 + 导入自己的音频
 - 状态栏托盘：不占 Dock / 任务栏，顶部状态栏（macOS）或右下角托盘（Windows）一个小图标管全部
 
 **📡 联机玩法（可选）**
@@ -37,9 +35,9 @@
 
 | 平台 | 文件 | 说明 |
 |---|---|---|
-| macOS (Apple Silicon) | `CatCakes-x.x.x-macOS-arm64.dmg` | 拖进「应用程序」；提示「已损坏」就双击 dmg 里的「修复安装.command」 |
-| Windows (x64) | `CatCakes-Setup-x.x.x-Windows-x64.exe` | 安装程序，带标准卸载 |
-| Android | `CatCakes-*.apk` | 直接安装；3D 预览版见 prerelease，2D 稳定版为 v2.1.0；长按桌面可添加小组件 |
+| macOS (Apple Silicon) | `桌宠猫猫糕-x.x.x-arm64.dmg` | 拖进「应用程序」；提示「已损坏」就双击 dmg 里的「修复安装.command」 |
+| Windows (x64) | `桌宠猫猫糕 Setup x.x.x.exe` | 安装程序，带标准卸载 |
+| Android | `桌宠猫猫糕-x.x.x.apk` | 直接安装；长按桌面可添加「猫猫糕」小组件 |
 | iOS | 网页版（PWA） | 浏览器打开后「添加到主屏幕」，地址见 Releases 说明 |
 
 **首次打开提示**：安装包未做付费签名——
@@ -106,7 +104,7 @@ flutter build apk    # 打包 Android APK
 
 四端（macOS / Windows / Android / iOS 网页版）共用同一版本号，Release 以 `vX.Y.Z` 打 tag。
 
-> 例外：手机端 3D 化完成前，手机端（2D 线）单独走 2.x 版本号（当前稳定版 v2.1.0）；桌面端 v3.0.0 起为 3D 版，Android 3D 当前为 v3.2.3 预览版。手机端 3D 化落地后回归同号。
+> 例外：手机端 3D 化完成前，手机端（2D 线）单独走 2.x 版本号（当前稳定版 v2.1.0）；桌面端 v3.0.0 起为 3D 版，Android 3D 当前为 v3.1.0 预览版。手机端 3D 化落地后回归同号。
 
 ---
 

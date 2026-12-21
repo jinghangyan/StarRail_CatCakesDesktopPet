@@ -1,6 +1,6 @@
 # 桌宠猫猫糕 · 项目交接文档
 
-> 给新会话的 AI/开发者：读完这份文档即可无缝接手。最后更新：2026-12-15
+> 给新会话的 AI/开发者：读完这份文档即可无缝接手。最后更新：2026-11-25
 
 ## 项目是什么
 
@@ -52,21 +52,9 @@ cat-pet/
 
 ## 当前版本与状态
 
-- 版本号规则：X 大功能 / Y 小功能 / Z 修 bug；tag 为 vX.Y.Z。**例外：手机端 3D 化完成前，手机端（2D 线）单独走 2.x 编号，落地后回归同号**（README 已注明）。2026-11-30 用户确认：本轮局部模型修复+诊断增强按小版本 v3.1.0；若整个模型/材质/动画渲染系统重建则按大版本 v4.0.0。
+- 版本号规则：X 大功能 / Y 小功能 / Z 修 bug；tag 为 vX.Y.Z。**例外：手机端 3D 化完成前，手机端（2D 线）单独走 2.x 编号，落地后回归同号**（README 已注明）
 - **项目根目录已迁至 ~/Projects/software/cat-pet，且已在 git 管理下**（main=源码、gh-pages=网页版、release/mobile-2.1.0=手机 2.1.0 发版分支）。推送/GitHub API 用钥匙串里存的 token（40 字符，git push 和 Releases API 均验证可用，不用再问用户要）
-- 当前 Release：**桌面端 v3.2.3**（2026-12-15：全模型眼部四元数修复）/ **手机端 v2.1.0**（2D 稳定版）+ **v3.2.3-preview.1**（Android 3D 预览）/ 网页版 gh-pages v2.1.0
-- **v3.2.3 发布记录**：源码/tag `68204f5`；桌面 https://github.com/jinghangyan/StarRail_CatCakesDesktopPet/releases/tag/v3.2.3 ，Android https://github.com/jinghangyan/StarRail_CatCakesDesktopPet/releases/tag/v3.2.3-preview.1 。资产 `CatCakes-3.2.3-macOS-arm64.dmg`（SHA-256 `864123a937a5c1cca270c3ba8a8b14ae3622dceac7760273282786c6bbd2a01d`）、`CatCakes-Setup-3.2.3-Windows-x64.exe`（`4f3efcaeb49bb77f6d48e9960ec1bcd37067971050d6c03d616281d2a68f006a`）、`CatCakes-3.2.3-preview.1-Android.apk`（`a81e9b83ff03540f67f30df0df349c72984d5728b8b6a0b011949ec8f6580770`）。三者 API 大小/SHA-256 与本地一致，latest stable=v3.2.3。Android=3.2.3+35、41 资产一致；macOS/Windows ASAR 均包含四元数修复。
-- **v3.2.2 发布记录**：源码/tag `603fb0d`；桌面 https://github.com/jinghangyan/StarRail_CatCakesDesktopPet/releases/tag/v3.2.2 ，Android https://github.com/jinghangyan/StarRail_CatCakesDesktopPet/releases/tag/v3.2.2-preview.1 。资产 `CatCakes-3.2.2-macOS-arm64.dmg`（SHA-256 `292cc4ad6e570afc6937073b629c7fbe6f93b1f737fb562f7a959a7a58b62508`）、`CatCakes-Setup-3.2.2-Windows-x64.exe`（`e2d0758f77f6d436be6d183431c9505f679cf6befe4bab085522938d8188effb`）、`CatCakes-3.2.2-preview.1-Android.apk`（`759469017fdf788bc4b0e9102f81f02c619d9fcdf7d28a81fc4bfe6f55221cf7`）。三者 API 大小/SHA 与本地一致、下载 HEAD 全 200，latest stable=v3.2.2。Android=3.2.2+34、41 资产一致；跳跃及连续混合回归 eyeMaxOffset 全 0，官方 Blink 不变。
-- **v3.2.1 发布记录**：源码/tag `23cd2f3`；桌面 https://github.com/jinghangyan/StarRail_CatCakesDesktopPet/releases/tag/v3.2.1 ，Android https://github.com/jinghangyan/StarRail_CatCakesDesktopPet/releases/tag/v3.2.1-preview.1 。资产 `CatCakes-3.2.1-macOS-arm64.dmg`（SHA-256 `203e15edb21112440255591522bc2a94fe2068bc08130b5680b5edc72cc8ea68`）、`CatCakes-Setup-3.2.1-Windows-x64.exe`（`f86ee7db9705ded8daf1ee3056f39a0d728f833bde1f09ea9aca1eb87ad46c92`）、`CatCakes-3.2.1-preview.1-Android.apk`（`61aff9ba0bec8a3104006dcb0014114f168cdad30f4ad5f7d92015f03976a8eb`）。三者 API 大小/SHA 与本地一致、下载 HEAD 全 200，latest stable=v3.2.1。Android=3.2.1+33、41 资产一致。
-- **v3.2.0 发布记录**：源码/tag `cdc8f09`；正式版 https://github.com/jinghangyan/StarRail_CatCakesDesktopPet/releases/tag/v3.2.0 。资产 `CatCakes-3.2.0-macOS-arm64.dmg`（SHA-256 `3386d8ba86245e1e01b6abf2cfd63af33938a37f5f9204b2dbc47e015f04d2de`）、`CatCakes-Setup-3.2.0-Windows-x64.exe`（`f0ade74d1cb9451142d238dcfadf89cd1f1e43d6b6ab8e8691fa0b35fdea1a01`）。两者 API 大小/SHA 与本地一致、下载 HEAD 均 200，latest stable=v3.2.0。macOS DMG 已挂载核验修复脚本，Windows 150% 真机由用户确认拖动修复；Android 无新增改动，继续 v3.1.1-preview.1。
-- **v3.1.1 发布记录**：源码/tag `8bb40fd`；桌面 https://github.com/jinghangyan/StarRail_CatCakesDesktopPet/releases/tag/v3.1.1 （latest stable），Android https://github.com/jinghangyan/StarRail_CatCakesDesktopPet/releases/tag/v3.1.1-preview.1 。资产 `CatCakes-3.1.1-macOS-arm64.dmg`（SHA-256 `c185147ed0f49c2d009bacab34ab66494cd3e5840e0040eb0213b837e8e043c6`）、`CatCakes-Setup-3.1.1-Windows-x64.exe`（`2b44d9d3e769eac90de9c2eaaa27491646011286cd231623220e8fc519bbef4e`）、`CatCakes-3.1.1-preview.1-Android.apk`（`a6d34d910b4f5722a346d7a76b1de7310b8e16130b656a481b73b8987a2b7807`）；API 大小/SHA 与本地一致、HEAD 全 200，Android=3.1.1+32、41 资产一致。
-- **v3.1.0 发布记录**：源码/tag 提交 `043bd5b`，桌面正式版 https://github.com/jinghangyan/StarRail_CatCakesDesktopPet/releases/tag/v3.1.0 （非 prerelease，latest stable 已指向它），Android 预览版 https://github.com/jinghangyan/StarRail_CatCakesDesktopPet/releases/tag/v3.1.0-preview.1 （prerelease=true）。资产统一改用 ASCII 名避免 GitHub 清洗中文名：`CatCakes-3.1.0-macOS-arm64.dmg`（SHA-256 `314236de47ce1cdca59fd38f4063b344283d697f916d3026212dc6e764183c6e`）、`CatCakes-Setup-3.1.0-Windows-x64.exe`（`9ec55c427817fe0b16a21edfe1469d19db3848dacdb8498fedf37f709908108f`）、`CatCakes-3.1.0-preview.1-Android.apk`（`9baffd9994d025323fd063298849c4ab030e577d2c0c3bbf02af7c063638c3d4`）；三者 API 大小/SHA 与本地一致且下载 HEAD 均 200。macOS DMG 已挂载核验修复脚本；Android=3.1.0+31、41 个 3D 资产一致。Windows 与 Android 真机仍未实测，Android 因此保留预览标记。
-- **v3.2.3·全模型眼部四元数修复（2026-12-14 群友诊断包）**：v3.2.2 的 position 修复不完整，且旧日志的非零采样发生在跳跃播放中，不能据此判断落地残留。实测确认 Three.js r185 `PropertyMixer.apply` 只比较前两个分量；表情层直接写瞳孔后，x/y 相同会让 StandBy 四元数跳过更新，随机留下旋转偏差。现对 valueSize=4 的轨道比较完整四元数，官方 Blink 不变；睁眼基准取官方 StandBy 第 0 帧，缓存模型每次换猫重建轨道映射。debugInfo/diag 新增 position/rotation/scale 相对当前 StandBy 的真实残差、骨骼节点和 standbyTime，区分正常待机动画与动作残留。29 只逐只强制 Blink→act-hop 全过，8 轮连续跳跃/打断/打盹混合回归全过，最终 DMG 内 3 轮端到端复验全过；macOS/Windows ASAR 均确认包含四元数修复，Android 41 个 3D 资产逐字节一致。
-- **v3.2.2·跳跃后眼部偏移修复（2026-12-04 群友诊断包）**：3.2.1 日志确认原始 Blink 正在运行，并非装错版本。Jump/Landing 会写眼睑/眼球 position，但 StandBy 原本只有 rotation/scale，落地后位移残留。现给 StandBy 补齐 66 个官方眼部节点的常量 position 轨道，主 mixer 每帧自动复位，不改 Blink 姿势；debugInfo/diag 新增 eyeMaxOffset。真实 act-hop 落地归零，连续 8 次跳跃+眨眼混合回归全部 eyeMaxOffset=0。随 v3.2.2 发布。
-- **v3.2.1 官方眼皮轨道恢复（2026-12-01）**：用户提供官方盹盹咪截图，确认半闭眼皮及周围眼球区域是官方设计，不应全部压成一条缝。撤掉 v3.1.1 自定义快速 Blink，恢复原始 0.133s/5 关键帧；保留 pupil 绑定、表情直接采样、缓存睁眼基准等真正修复。盹盹咪打开/半闭/闭合/睁开已对照截图验收。
-- **v3.1.1 全模型 Blink 热修复**：用户确认闭眼只应有缝，周围整圈为眼球穿模。静态 Close01 抽查 29 只大多正确，问题集中在原 Blink 半闭帧；现以官方打开姿势+Close01 派生 0.12s Blink（20ms 闭合、90ms 开始睁开、120ms 完成），瞳孔提前收起，派生缓存返回派生实例。29 只闭合中点全部只剩缝（cake14/17 眼镜框保留，cake08 鼻前白点为官方图案），自动 Blink 后睁开及 10 轮打盹/打断通过。源码/tag 提交 `8bb40fd`，桌面与 Android 3.1.1+32 构建/资产核验通过。
-- **v3.2.0·Windows 越拖越大修复（2026-11-30 诊断包 07:42）**：Win11 150% 日志实锤 drag-move 全程 cw/ch 不变，但下次 drag-begin 已暴涨（496×340→1416×1120；424×306→1218×1156），排除 win:shape 主动放大，根因是不同坐标 setPosition 仍触发 DWM 隐形边距累积，旧“同位置去重”只能修按住不动。现 Windows 拖动开始记录 getBounds 外框，move 改 setBounds(x,y,固定 fw/fh)，end 记录 expected/actual 并在偏差>2 时只恢复一次内容尺寸；macOS 保持 setPosition。真光标 macOS +100,+60/往返尺寸不变通过，mock Win32 固定外框/去重/松手恢复通过，macOS/Windows 构建通过。**用户已用 Windows 150% 真机确认修好（“好了”），随 v3.2.0 发布。**
-- **v3.2.0·桌面端交互设置增强**：新增 `showBubble`（默认 true）、`bubbleScale`（0.6~1.5，默认1）与 `soundEnabled`（默认 true），点击/联机气泡统一开关，字体/内边距/最大宽度同步缩放，关闭气泡立即隐藏，关闭叫声会停止当前播放；设置页实时持久化。新增手动 `update:check`：Electron `net.fetch` 读取 GitHub `releases/latest`，忽略 prerelease，数值比较 X.Y.Z，有更新显示下载按钮。CDP 实测 60/100/150% 气泡像素、静音播放计数、设置页按钮/滑块与“已是最新正式版 3.1.1”；macOS/Windows 构建通过。**随 v3.2.0 发布。**
+- 当前 Release：**桌面端 v3.0.3**（2026-11-17：深度滑块步进 0.05→0.01，默认值 1.22 不在 0.05 网格上会被吸附）/ **手机端 v2.1.0**（2026-10-15）+ **v3.0.0-preview.1**（3D 预览，GitHub prerelease）/ 网页版已部署 gh-pages v2.1.0
 - **手机端 3D 化进行中（BlueStacks 模拟器验收已过，待真机复核）**：WebView（官方 webview_flutter）内嵌桌面 pet3d.js 全套渲染，2D 保留兜底；`mobile/assets/pet3d/`（pet_mobile.html + pet_mobile_glue.js + models(webp 皮肤)/vendor），同步脚本 `tools/sync-pet3d-mobile.sh`（改桌面渲染器后必跑）；预览包在 ~/Desktop/内测/桌宠猫猫糕-3D预览版.apk。**BlueStacks（Android 13, adb 开关需在模拟器设置里手动开）CDP 实测全绿**：3D 渲染观感与桌面端一致（官方卡通渲染+描边+影子）、点按动作+台词气泡、拖动旋转+视角持久化、picker 换猫即时生效、balanced 档 30fps 限帧、webview DevTools（adb forward localabstract:webview_devtools_remote_<pid>）可用。**注意：之前的预览包是坏的**（pet3d 资产没打进去，猫不显示只有影子——根因见坑 31），2026-10-20 已重打好包覆盖内测目录同名文件，群里若发过旧包需重发。PWA/iOS 网页版仍 2D；小组件（v2.1.0 原生代码未动）在 BlueStacks 桌面无法验证（定制桌面不支持），待真机/卓易通用户实测
   - **2026-11-25 发布前收尾**：Android WebView DevTools 已改为仅 `kDebugMode` 构建开启，release 显式关闭（`pet3d_debug_android.dart`）；`flutter analyze`、`flutter test`、`flutter build apk --release` 全过。新 release APK 已覆盖 `~/Desktop/内测/桌宠猫猫糕-3D预览版.apk`（3.0.0+30，SHA-256 `40c4910bbe353f30d1ed91d91b308338036b26db885a7469639483262ef32ab2`）；已核对 41 个 3D 资产全部逐字节入包、29 张 WebP 皮肤齐全、含 Android v2 签名块。BlueStacks 当前无在线设备，本轮未重做交互验收；真机复核仍是正式发版前唯一人工阻断。
   - **2026-11-30 眼镜/眼罩 + 纯白的孩子眼部修复**：逆向官方模型/材质确认 `COLOR_0.r` 是部件位掩码（身体 1、右眼 2、左眼 4），按官方 `_ShowPartID` 机制为蜂蜜骰子设 `showPartID=1`、薄荷提拉咪设 `3`，粉色镜片和眼罩金纹均与官方图鉴一致，正/左右侧视 CDP 截图通过；两套正视缩略图已重截。纯白的孩子偶发睁不开眼已复现并修复：`DefaultEye` 是空剪辑，旧复位链路会留下半闭姿势，不能用于复位，`clearExpression()` 改为停止表情层并交还 StandBy；10 轮打盹/打断压力测试后双眼正常睁开。诊断采样新增 cake/exprClip/exprTime/exprHold/standby/frozen 状态。桌面与手机渲染器已同步，`flutter analyze`/测试/release 构建全过，41 个手机 3D 资产逐字节核验；新内测 APK 已覆盖 `~/Desktop/内测/桌宠猫猫糕-3D预览版.apk`，SHA-256 `933639399d2035d5b4ac6ab9d9eadfb2787dafd75a5a9eeb5d8f8bc0183568ab`。本轮未发 GitHub Release。
@@ -223,8 +211,6 @@ cp -R /tmp/as-win/* ~/Projects/software/cat-pet/tools/extract-catcakes/app/tools
 33. **眼镜/眼罩别按骨骼猜着删**：官方 `COLOR_0.r` 已直接标出身体/右眼/左眼位 1/2/4，按 `_ShowPartID` 过滤才能同时去掉眼球所有叠层且不伤身体（2026-11-30 已修蜂蜜骰子/薄荷提拉咪）。眼部反馈要诊断包时，新版 diag 每 15 秒会记录 exprClip/exprTime/exprHold/standby 状态。
 34. **眼部动画要查 pupil 权重、0 秒剪辑和缓存基准**：当前 cake.glb 的瞳孔/高光 192 顶点误绑 Eyelid_All，官方 pupil 缩放轨道会空转；Close01 是 0 秒静态剪辑，DefaultEye 是空剪辑，双 AnimationMixer 也不能保证 rotation/scale 后写胜出。2026-11-30 已改为主 mixer 后直接采样表情轨道，并在每猫首次加载时保存睁眼基准；别把缓存模型的当前姿势当默认姿势，否则随机闭眼会被缩略图或下次换猫继承。
 35. **诊断日志要脱敏并保留尾部**：用户反馈先开「记录诊断数据」再复现，然后导出诊断包；别让对方直接发 config.json。主进程 `diagSanitize`/`sanitizeExport` 会剔除服务器/账号/聊天/自定义文本，事件层也不传消息内容。日志写文件用 `appendLogCapped` 读尾部重写，不能再用 `truncateSync(path, keep)`（那只会保留文件开头）。新版 `window.diagEvent(name, details)` 可接渲染事件，桌面端 `diagStatus()` 可看开关与事件序号。
-36. **别把官方半闭眼球误判为穿模**：2026-12-01 官方截图证明眼皮周围的眼球区域是设计的一部分。v3.1.1 派生快速 Blink 属过度修改，v3.2.1 已恢复原剪辑；真正需要保留的是 pupil 绑定、表情采样顺序和缓存基准修复。脸部装饰如 cake08 鼻前白点不是眼球，别删。验收必须看官方半闭/闭合/睁开全过程，不能只追求闭合时只剩缝。
-37. **Windows 透明窗移动也要锁尺寸**：2026-11-30 用户诊断包证明仅“同位置 setPosition 去重”不够，不同位置拖动仍被 DWM 累积隐形边距（drag-move 记录尺寸不变，下次 begin 已翻倍）。Win32 drag-move 必须 setBounds 并带 drag-begin 的固定外框宽高，drag-end 记录 expected/actual 并单次纠偏；别再只改 renderer fit 或反复校准坐标。
 
 ## GitHub 操作（用户授权的工作方式）
 
@@ -248,27 +234,6 @@ cp -R /tmp/as-win/* ~/Projects/software/cat-pet/tools/extract-catcakes/app/tools
 - iOS 原生 ipa：需要 Xcode + Apple 账号，未做（PWA 顶替）
 - Android 真后台推送（FCM/厂商推送）未做
 - Supabase Realtime 如想恢复实时性：可改回私有频道 + realtime.broadcast_changes 触发器方案（当前轮询已够用）
-
-## v4.0.0 模型系统长线规划（2026-11-30 用户定方向）
-
-目标：尽量与游戏官方资产、原生材质参数、Shader 逻辑、骨骼绑定和动画状态机统一，以高质量和可验收为准，不把 v3.1.0 的局部修复称为“原生渲染统一”。保留 Electron/Flutter 外壳与桌面透明窗/穿透/手机复用，不默认嵌入 Unity Player。
-
-1. **导出层重建**：修复源 GLB 的 pupil/眼睑权重、submesh/材质和骨架，不再依赖运行时补丁；建立资产清单与哈希基线。
-2. **官方渲染管线**：继续逆向 Shader 和 `RuanMadeCakeFeatureConfig`，还原顶点色、ShowPartID、光照、描边、阴影和变体参数。
-3. **官方动画状态机**：统一 StandBy/Blink/表情/动作衔接与中断语义，消除双 mixer 和临时状态残留。
-4. **双端共用与视觉回归**：桌面/手机同源；正视、侧视、旋转和逐帧动作与游戏截图对照，覆盖 29 只及全部表情。
-5. **性能与发布**：保留性能档/软渲染回退，做 Windows 高 DPI、macOS、Android 真机验收后再发 v4.0.0。
-
-时间边界：几个小时可以完成核心管线 PoC 或首个可用切片，但不承诺几小时内完成“高质量全系统统一 + 双端逐帧验收”。按以上里程碑推进，避免一次性半成品重写。
-
-### 反编译前置工作（2026-12-04 已准备）
-
-- **跳跃偏移已修复**：本地提交 `43a9899`，给 StandBy 补齐 66 个眼部节点位置轨道，8 次跳跃+眨眼后 eyeMaxOffset 全 0；推送暂被本机代理自签名 SSL 阻断，未发 Release。
-- **Shader 目标已定位**：猫糕材质 m_Shader PathID `687829150442288869`，容器 `assets/asbres/shader/material/shadervariantsreference/ui/uisvc.shadervariants`，iOS 源 block `bbf52ba99a6c65c25178f83a2ec9ec5c.block`；现有 AnimeStudio `Exporter.ExportShader` 可直接调 `Shader.Convert()`，无需先反编译整个游戏。
-- **定向导出工具**：`tools/export-official-rendering.py` 默认 dry-run，只导出 `ruanmadecake` 与 `uisvc.shadervariants` 的 Shader/Material/MonoBehaviour；`--types` 后紧跟 `--names`，已用假 CLI 验证参数与筛选文件。命令示例：
-  `python3 tools/export-official-rendering.py --asb-dir <PC版Asb/Windows> --cli <AnimeStudio.CLI可执行文件> --map-xml <AssetMap.xml> --out-dir <新输出目录>`；确认预演后加 `--execute`。
-- **IL2CPP 边界**：本机 `global-metadata.dat` 是 MHY 加密，静态 Il2CppDumper 不可用；公开兼容说明也明确 HoYoverse 需运行时解密 buffer（https://github.com/MyDearMoon/il2cpp-Dumper/blob/main/COMPATIBILITY.md）。只有 Shader/配置导出后仍缺 `SpaceZooUtils.ApplyToMaterial` 逻辑时才做运行时转储；用户在外无电源时不启动游戏或长跑 Ghidra。
-- **今晚启动顺序**：先定向导出 Shader/材质 → 确认 NPC 卡通 Shader 与 ShowPartID/顶点色逻辑 → 再决定是否补 ApplyToMaterial 运行时配置。GPT 可作为具体 Shader/IL2CPP 问题的独立复核，不需要两边重复整套分析。
 
 ## 用户偏好与工作方式
 
