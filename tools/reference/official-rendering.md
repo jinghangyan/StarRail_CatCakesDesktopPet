@@ -38,6 +38,6 @@
 
 - 当前原始资产已通过硬链接固定在忽略目录 `tools/assetmap-ios/current-snapshot/`（3080 个 block + 2 个 metadata 文件），游戏更新不会清理这份分析基线。
 - 本机 `global-metadata.dat` 大小 105884060、SHA-256 `19c4dad55da801e27285cddb0c3c5043d5b17e75c574cfd9604ecf65020179e4`，文件头实测为 `4d 48 59 00`（`MHY\0`），并非标准 IL2CPP metadata 头。不要再把“iOS 一定没有加密”当成前提。
-- 但 `UnityFramework` 内仍有明文 `RPG.Client.SpaceZooUtils.ApplyToMaterial` 和参数签名 `RuanMadeCakeFeatureConfig|pConfig|0;GamePlayAssetLoader|pAssetLoader|0;UnityEngine.Material|pMat|1`。ApplyToMaterial 字符串文件偏移 `0x144788f6`，定向 ADRP/ADD 交叉引用为 `0xc03dbac`；该位置属于方法注册区，不应当误称为实现函数本体。
+- 但 `UnityFramework` 内仍有明文 `RPG.Client.SpaceZooUtils.ApplyToMaterial` 和参数签名 `RuanMadeCakeFeatureConfig|pConfig|0;GamePlayAssetLoader|pAssetLoader|0;UnityEngine.Material|pMat|1`。ApplyToMaterial 字符串文件偏移 `0x144788f6`，定向 ADRP/ADD 交叉引用为 `0xc03dbac`；该位置属于方法注册区，不应当误称为实现函数本体。注册函数入口 `0xc03b094`，token 为 `0x63`。表项候选 `0x37a16f8` 已排除：注册函数不保存该代码指针、文件表项与写入行为冲突、候选函数不使用 pAssetLoader/pMat。当前停点是 MHY 定制元数据映射，需要匹配的解密 metadata/IL2CPP dump，或继续逆向初始化时的方法表重建，不能把该候选写成真实实现。
 - 官方 Shader PathID `687829150442288869` 已从当前块 `d51ff38b89b46cc5db6848bc7d795815.block` 导出为 `tools/assetmap-ios/official-v4/Shader-687829150442288869.dat`，大小 3266992，SHA-256 `50e5253f5c5136918608f3ec6afe683c65cfba6acdea1652e3046e6b052a2300`。对象中直接可见 `_ShowPartID`、`_ShadowThreshold`、`_OutlineWidth` 和 Metal 编译数据；普通自定义解析仍会 EndOfStream，因此使用 RawShader 保留原始字节，不宣称已完成 GLSL 转换。
 - NPC 和活动 AnimatorController 已完整导出，见 `official-animation.md`。导出工具补回 `m_Controller`，包含真实状态、过渡时长、默认状态和条件。
