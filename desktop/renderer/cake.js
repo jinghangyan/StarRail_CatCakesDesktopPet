@@ -19,7 +19,7 @@
   };
 
   // ---- 猫叫：7 个预设（meows/meow1~7.m4a）+ 用户自定义导入 ----
-  let meowCfg = { meow: 'preset1', customMeowFile: null, _userData: '' };
+  let meowCfg = { meow: 'preset1', customMeowFile: null, soundEnabled: true, _userData: '' };
   const audioCache = {};
 
   function meowSrc() {
@@ -31,6 +31,7 @@
   }
 
   window.playMeow = function () {
+    if (!meowCfg.soundEnabled) return;
     const src = meowSrc();
     let a = audioCache[src];
     if (!a) {
@@ -44,9 +45,18 @@
 
   async function loadMeowCfg() {
     const cfg = await window.api.getConfig();
-    meowCfg = { meow: cfg.meow || 'preset1', customMeowFile: cfg.customMeowFile, _userData: cfg._userData };
+    meowCfg = {
+      meow: cfg.meow || 'preset1',
+      customMeowFile: cfg.customMeowFile,
+      soundEnabled: cfg.soundEnabled !== false,
+      _userData: cfg._userData,
+    };
+    if (!meowCfg.soundEnabled) {
+      for (const a of Object.values(audioCache)) { a.pause(); a.currentTime = 0; }
+    }
   }
   loadMeowCfg();
+  window.api.onPrefsChanged(loadMeowCfg);
 
   // ---- 点击动作：duang / 扭动 / 跳起转圈 / 跳一下 / 歪头 ----
   const ACTIONS = ['duang', 'wiggle', 'spin', 'hop', 'tilt'];

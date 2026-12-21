@@ -90,6 +90,30 @@
     <input type="checkbox" id="alwaysOnTop" class="switch" />
   </div>
 
+  <div class="item">
+    <div>
+      显示台词气泡
+      <div class="desc">关闭后，点击和收到消息时都不显示气泡</div>
+    </div>
+    <input type="checkbox" id="showBubble" class="switch" />
+  </div>
+
+  <div class="item">
+    <div>
+      气泡大小 <span id="bubbleScaleVal"></span>
+      <div class="desc">调整字体和整体尺寸（60% ~ 150%）</div>
+    </div>
+    <input type="range" id="bubbleScale" min="0.6" max="1.5" step="0.05" style="width:150px" />
+  </div>
+
+  <div class="item">
+    <div>
+      播放猫叫
+      <div class="desc">关闭后，点击和联机互动保持安静</div>
+    </div>
+    <input type="checkbox" id="soundEnabled" class="switch" />
+  </div>
+
   <div class="item" style="flex-direction:column;align-items:flex-start;gap:8px">
     <div>
       显示模式
@@ -196,6 +220,17 @@
     <button id="viewReset" class="btn">复位</button>
   </div>
 
+  <div class="item">
+    <div>
+      软件更新
+      <div class="desc" id="updateStatus">手动检查 GitHub 正式版，不包含预览版</div>
+    </div>
+    <div style="display:flex;gap:6px;flex-shrink:0">
+      <button id="checkUpdate" class="btn">检查</button>
+      <button id="updateDownload" class="btn" style="display:none">下载</button>
+    </div>
+  </div>
+
   <div id="status"></div>
 
   <script>
@@ -232,6 +267,11 @@
       const cfg = await window.api.getConfig();
       $('autoLaunch').checked = cfg.autoLaunch === true;
       $('alwaysOnTop').checked = cfg.alwaysOnTop !== false; // 默认开
+      $('showBubble').checked = cfg.showBubble !== false;
+      $('soundEnabled').checked = cfg.soundEnabled !== false;
+      $('bubbleScale').value = cfg.bubbleScale ?? 1;
+      $('bubbleScale').disabled = !$('showBubble').checked;
+      $('bubbleScaleVal').textContent = Math.round(Number($('bubbleScale').value) * 100) + '%';
       glowColor = cfg.glowColor || 'rainbow';
       $('gradeSat').value = cfg.gradeSat ?? 1.25;
       $('gradeGamma').value = cfg.gradeGamma ?? 1.22;
@@ -263,6 +303,39 @@
     }
     bindGrade('gradeSat', 'gradeSat', 'gradeSatVal');
     bindGrade('gradeGamma', 'gradeGamma', 'gradeGammaVal');
+
+    $('showBubble').onchange = () => {
+      $('bubbleScale').disabled = !$('showBubble').checked;
+      window.api.setPrefs({ showBubble: $('showBubble').checked });
+    };
+    $('soundEnabled').onchange = () => window.api.setPrefs({ soundEnabled: $('soundEnabled').checked });
+    let bubbleScaleTimer = null;
+    $('bubbleScale').oninput = () => {
+      const value = Number($('bubbleScale').value);
+      $('bubbleScaleVal').textContent = Math.round(value * 100) + '%';
+      clearTimeout(bubbleScaleTimer);
+      bubbleScaleTimer = setTimeout(() => window.api.setPrefs({ bubbleScale: value }), 100);
+    };
+
+    $('checkUpdate').onclick = async () => {
+      const button = $('checkUpdate');
+      button.disabled = true;
+      $('updateDownload').style.display = 'none';
+      $('updateStatus').textContent = '正在检查正式版更新…';
+      const r = await window.api.checkUpdate();
+      button.disabled = false;
+      if (!r.ok) {
+        $('updateStatus').textContent = `检查失败：${r.error || '网络异常'}，请稍后重试`;
+        return;
+      }
+      if (r.hasUpdate) {
+        $('updateStatus').textContent = `发现新版本 ${r.latest}（当前 ${r.current}）`;
+        $('updateDownload').style.display = '';
+        $('updateDownload').onclick = () => window.api.openExternal(r.url);
+      } else {
+        $('updateStatus').textContent = `已是最新正式版 ${r.current}`;
+      }
+    };
 
     // ---- 性能模式（3D）：自动/省电/均衡/高画质/自定义；软渲染机器自动按省电参数渲染 ----
     let perfMode = 'auto';

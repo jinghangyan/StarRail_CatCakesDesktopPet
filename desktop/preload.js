@@ -34,5 +34,6 @@ contextBridge.exposeInMainWorld('api', {
   diagLog: (line) => ipcRenderer.send('diag:log', line),
   // 导出诊断包：环境/屏幕 + config(递归脱敏) + diag.log + debug-shape.log，返回保存路径
   exportDiag: () => ipcRenderer.invoke('diag:export'),
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
   togglePet: () => ipcRenderer.send('debug:toggle-pet'),
 });

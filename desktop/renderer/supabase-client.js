@@ -10,6 +10,19 @@
   const hintClose = document.getElementById('hintClose');
   const bubble = document.getElementById('bubble');
   let bubbleTimer = null;
+  let bubbleEnabled = true;
+
+  function applyBubbleCfg(cfg) {
+    bubbleEnabled = cfg.showBubble !== false;
+    const scale = Math.min(1.5, Math.max(0.6, Number(cfg.bubbleScale) || 1));
+    document.documentElement.style.setProperty('--bubble-scale', scale.toFixed(2));
+    if (!bubbleEnabled) {
+      clearTimeout(bubbleTimer);
+      bubble.classList.remove('show');
+    }
+  }
+  window.api.getConfig().then(applyBubbleCfg).catch(() => {});
+  window.api.onPrefsChanged(applyBubbleCfg);
 
   function showHint(msg, respectDismiss) {
     if (respectDismiss && hintDismissed) return;
@@ -28,6 +41,7 @@
   };
 
   function showBubble(text, ms) {
+    if (!bubbleEnabled) return;
     bubble.textContent = text;
     bubble.classList.add('show');
     clearTimeout(bubbleTimer);
