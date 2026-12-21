@@ -4,6 +4,7 @@ using System.Collections.Generic;
 namespace AnimeStudio;
 public static class TypeFlags
 {
+    public static bool RawShader;
     private static Dictionary<ClassIDType, (bool, bool)> Types;
 
     public static void SetTypes(Dictionary<ClassIDType, (bool, bool)> types)

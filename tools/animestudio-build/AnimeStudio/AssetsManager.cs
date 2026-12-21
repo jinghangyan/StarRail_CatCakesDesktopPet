@@ -731,6 +731,7 @@ namespace AnimeStudio
                             ClassIDType.MovieTexture when ClassIDType.MovieTexture.CanParse() => new MovieTexture(objectReader),
                             ClassIDType.PlayerSettings when ClassIDType.PlayerSettings.CanParse() => new PlayerSettings(objectReader),
                             ClassIDType.RectTransform when ClassIDType.RectTransform.CanParse() => new RectTransform(objectReader),
+                            ClassIDType.Shader when TypeFlags.RawShader && ClassIDType.Shader.CanParse() => new RawShader(objectReader),
                             ClassIDType.Shader when ClassIDType.Shader.CanParse() => new Shader(objectReader),
                             ClassIDType.SkinnedMeshRenderer when ClassIDType.SkinnedMeshRenderer.CanParse() => new SkinnedMeshRenderer(objectReader),
                             ClassIDType.Sprite when ClassIDType.Sprite.CanParse() => new Sprite(objectReader),
@@ -741,9 +742,9 @@ namespace AnimeStudio
                             ClassIDType.VideoClip when ClassIDType.VideoClip.CanParse() => new VideoClip(objectReader),
                             ClassIDType.ResourceManager when ClassIDType.ResourceManager.CanParse() => new ResourceManager(objectReader),
                             ClassIDType.NapAssetBundleIndexAsset when ClassIDType.NapAssetBundleIndexAsset.CanParse() => new NapAssetBundleIndexAsset(objectReader),
-                            _ => new Object(objectReader),
+                            _ => null,
                         };
-                        assetsFile.AddObject(obj);
+                        if (obj != null) assetsFile.AddObject(obj);
                     }
                     catch (Exception e)
                     {

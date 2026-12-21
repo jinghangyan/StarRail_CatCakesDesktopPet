@@ -33,3 +33,11 @@
 - **官方动画/表情已补齐（2026-09-10）**：全量 GLB 剪辑已接入，含 StandBy、Roar、Talk、Jump、Hit、Move、Blink、CloseEye 等；此处保留的历史缺口记录不再代表现状。`DefaultEye` 是 0 秒、0 轨道的空剪辑，不能用于睁眼复位。
 - **闭眼穿模与表情层修正（2026-11-30）**：当前 `cake.glb` 左右各 96 个瞳孔/高光顶点绑到 `Eyelid_All`，但官方 Blink/Close01 通过 `Eyelid_pupil` 的 TRS/缩放收瞳，运行时需纠正这 192 个顶点绑定。`Close01_Eye` 是 0 秒静态姿势，Blink 是 0.133 秒/5 关键帧；双 AnimationMixer 会被 StandBy 抢写 rotation/scale，因此桌宠在主 mixer 后直接采样表情轨道，结束恢复每猫首次加载记录的睁眼基准，缓存复用时也先恢复。
 - 描边壳 vs 我们的流光壳：官方描边是**常时显示**的深色细边；我们的流光是交互时的彩色发光——两者不冲突，可以共存（两个壳或一个 shader 两个模式）。
+
+## 2026-12-21 当前 iOS 包补充证据
+
+- 当前原始资产已通过硬链接固定在忽略目录 `tools/assetmap-ios/current-snapshot/`（3080 个 block + 2 个 metadata 文件），游戏更新不会清理这份分析基线。
+- 本机 `global-metadata.dat` 大小 105884060、SHA-256 `19c4dad55da801e27285cddb0c3c5043d5b17e75c574cfd9604ecf65020179e4`，文件头实测为 `4d 48 59 00`（`MHY\0`），并非标准 IL2CPP metadata 头。不要再把“iOS 一定没有加密”当成前提。
+- 但 `UnityFramework` 内仍有明文 `RPG.Client.SpaceZooUtils.ApplyToMaterial` 和参数签名 `RuanMadeCakeFeatureConfig|pConfig|0;GamePlayAssetLoader|pAssetLoader|0;UnityEngine.Material|pMat|1`。ApplyToMaterial 字符串文件偏移 `0x144788f6`，定向 ADRP/ADD 交叉引用为 `0xc03dbac`；该位置属于方法注册区，不应当误称为实现函数本体。
+- 官方 Shader PathID `687829150442288869` 已从当前块 `d51ff38b89b46cc5db6848bc7d795815.block` 导出为 `tools/assetmap-ios/official-v4/Shader-687829150442288869.dat`，大小 3266992，SHA-256 `50e5253f5c5136918608f3ec6afe683c65cfba6acdea1652e3046e6b052a2300`。对象中直接可见 `_ShowPartID`、`_ShadowThreshold`、`_OutlineWidth` 和 Metal 编译数据；普通自定义解析仍会 EndOfStream，因此使用 RawShader 保留原始字节，不宣称已完成 GLSL 转换。
+- NPC 和活动 AnimatorController 已完整导出，见 `official-animation.md`。导出工具补回 `m_Controller`，包含真实状态、过渡时长、默认状态和条件。

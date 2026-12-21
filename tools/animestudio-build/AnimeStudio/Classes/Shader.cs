@@ -6,6 +6,12 @@ using System.Linq;
 
 namespace AnimeStudio
 {
+    public sealed class RawShader : Object
+    {
+        public RawShader(ObjectReader reader) : base(reader) { }
+        public override string Name => $"Shader #{m_PathID}";
+    }
+
     public class Hash128
     {
         public byte[] bytes;

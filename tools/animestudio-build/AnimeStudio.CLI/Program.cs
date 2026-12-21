@@ -44,6 +44,7 @@ namespace AnimeStudio.CLI
                 Logger.Default = new ConsoleLogger();
                 Logger.Flags = o.LoggerFlags.Aggregate((e, x) => e |= x);
                 Logger.FileLogging = Settings.Default.enableFileLogging;
+                TypeFlags.RawShader = o.AssetExportType == ExportType.Raw || o.AssetExportType == ExportType.Dump;
                 AssetsHelper.Minimal = Settings.Default.minimalAssetMap;
                 AssetsHelper.SetUnityVersion(o.UnityVersion);
 
@@ -52,6 +53,7 @@ namespace AnimeStudio.CLI
                 var classTypeFilter = Array.Empty<ClassIDType>();
                 if (!o.TypeFilter.IsNullOrEmpty())
                 {
+                    TypeFlags.SetTypes(new Dictionary<ClassIDType, (bool, bool)>());
                     var exportTexture2D = false;
                     var exportMaterial = false;
                     var classTypeFilterList = new List<ClassIDType>();

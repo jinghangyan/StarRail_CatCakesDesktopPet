@@ -114,6 +114,8 @@ cat-pet/
 6. `AnimationClip.cs`：SR/ZZZ 的 `ClipMuscleConstant.m_IndexArray` 恒按 int16 读（上游 typetree 哈希白名单漏了当前 SR 版本，按 int32 读全字段错位；另 `CLI/Studio.cs` 容器遍历越界防御）
 7. `CLI/Program.cs`/`Studio.cs`/`Exporter.cs`：跨 block 剪辑预收集注入（补丁 4 原来只注入与 Animator 同 block 的剪辑，Jump/Hit/Move 等在 animation/*.fbx 所在 block 全漏；改为导出前先预收集全部候选 block 的剪辑累积去重，并加 `injected N clips, baked M animations` 验收日志）
 8. `CLI/CommandLine.cs`/`Program.cs`/`Exporter.cs` + `AssetsHelper.cs`/`AssetsManager.cs`：跨 block 依赖解析进 CLI——新选项 `--build_cabmap <bin>`（一次性建 CAB 依赖索引，建完即退）和 `--resolve_dependencies <bin>`（导出时加载并启用 ResolveDependencies）。art prefab 的 Body 网格是跨 block 外部引用，不开就 "has no mesh, skipping"。bin 烙了建图目录（BaseFolder），导出输入目录必须相同；游戏大更新后删 bin 重建。附送诊断：丢网格时打 `unresolved mesh -> <CAB> externalLoaded=… headerPresent=…` 区分死因；CABMap 已加载时跳过 externals 扫盘兜底（原来每 block 递归扫盘分钟级白等）
+9. `AnimatorController.cs`：补回上游构造时丢弃的 `m_Controller`，JSON 现在包含完整 StateMachine/Layer/Transition，不再只有 m_TOS 和剪辑列表。
+10. `CLI/Program.cs` + `AssetsManager.cs` + `TypeFlags.cs` + `Shader.cs`：`--types` 先清空默认类型，未选对象不再实例化；`Raw/Dump` 可用 RawShader 按 PathID 导出原始字节，绕过 iOS SerializedShader EndOfStream。按 Source 导出可跳过 AssetBundle 全量解析；Dump 若无 TypeTree 仍可能跳过，Raw 已验证可用。
 
 **管线知识**（都踩过真机）：建索引必须 `--map_type XML`（JSON 内存全量会 OOM）；导出 `--map_op Load,AssetMap`（单 Load 会全量重扫）；`--types` 会吞位置参数；分片并行建索引要把分片目录建在游戏所在卷（硬链接同卷）+ 每分片独立工具副本（CNKeys.json 启动写锁竞争）；`--names` 文件路径转正斜杠；zip 用 tar.exe（Compress-Archive 超 260 字符炸）；GUI exe 打包双目标 zip+portable（portable 自解压到 %TEMP% 有概率缺 ffmpeg.dll——杀软/残留锁争抢，zip 解压一次免此坑，优先发 zip）；导出 FBX 清单在转换前必须刷新；断点续跑用 PIPELINE_VERSION 指纹（改管线 +1 强制重导）；**两套索引**：AssetMap（XML，分片并行 ~1.4h）按资产名筛选，CAB map（`--build_cabmap`，几分钟，work\sr_cabs.bin）做跨 block 依赖解析——游戏更新后两个都要重建；依赖解析只给 pass 1（GameObject）开，pass 2（动画）开了纯拖慢；依赖闭包是传递的（prefab→model→材质→贴图），pass 1 会因此从 ~1 分钟涨到 10~30 分钟量级，属预期。
 
@@ -245,3 +247,12 @@ cp -R /tmp/as-win/* ~/Projects/software/cat-pet/tools/extract-catcakes/app/tools
 - Release 和 gh-pages 部署授权由我直接操作（需新 token）
 - 3D 化的资产方针：**严格官方资产，不做手搓模型**（占位模型已被用户否决并删除）；用户会实机验收视觉细节（影调/描边/裁切都要过他的眼）
 - 解包由用户的朋友（Windows + PC 版星铁）跑 GUI exe 执行，诊断包（一键导出 candidates/filters/run.log/app.log/崩溃 dump）是排障主力
+
+## v4 官方渲染系统重建（2026-12-21 当前进展）
+
+- 当前 iOS 原始资产已用硬链接保存到忽略目录 `tools/assetmap-ios/current-snapshot/`（3080 blocks + global/startup metadata），游戏更新不会清掉分析基线。当前包 REA 清单 Evidence：`ev_bb92f0ccdb28928a922866a7b431464d0110334ce5f6c7a0e10c012f8dccab59`。
+- `global-metadata.dat` 实测头为 `MHY\0`，不是标准 IL2CPP 格式；但 UnityFramework 里仍有明文方法/参数签名。不要再说“iOS 一定未加密”，也不要因此停下全部静态分析。
+- 官方材质、NPC/活动 AnimatorController、完整状态机和 Shader 原始对象均已导出到忽略目录 `tools/assetmap-ios/official-v4/`。状态机说明在 `tools/reference/official-animation.md`，最新渲染证据在 `tools/reference/official-rendering.md`。
+- NPC 控制器：Base 5 状态 + EmotionFull 4 状态；活动控制器：Base 16 + Face 6。官方 Shader 原始对象 PathID `687829150442288869` 已拿到，含 `_ShowPartID` 和 Metal 数据；尚未完成 Metal→GLSL 转换。
+- `ApplyToMaterial` 明文签名和注册区 xref 已定位，但注册区不是实现本体；不要把此进展写成“官方材质函数已完整反编译”。
+- 下一阶段：完成 Shader 结构/Metal 转换；按官方 NPC 状态机整理 StandBy/Blink/FreeStyle 语义；继续从注册表定位 ApplyToMaterial 实现。不要在当前 v3.3.0 上凭感觉重改眼部轨道，官方统一渲染另走 v4 实验线。
