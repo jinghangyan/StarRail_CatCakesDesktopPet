@@ -253,6 +253,6 @@ cp -R /tmp/as-win/* ~/Projects/software/cat-pet/tools/extract-catcakes/app/tools
 - 当前 iOS 原始资产已用硬链接保存到忽略目录 `tools/assetmap-ios/current-snapshot/`（3080 blocks + global/startup metadata），游戏更新不会清掉分析基线。当前包 REA 清单 Evidence：`ev_bb92f0ccdb28928a922866a7b431464d0110334ce5f6c7a0e10c012f8dccab59`。
 - `global-metadata.dat` 实测头为 `MHY\0`，不是标准 IL2CPP 格式；但 UnityFramework 里仍有明文方法/参数签名。不要再说“iOS 一定未加密”，也不要因此停下全部静态分析。
 - 官方材质、NPC/活动 AnimatorController、完整状态机和 Shader 原始对象均已导出到忽略目录 `tools/assetmap-ios/official-v4/`。状态机说明在 `tools/reference/official-animation.md`，最新渲染证据在 `tools/reference/official-rendering.md`。
-- NPC 控制器：Base 5 状态 + EmotionFull 4 状态；活动控制器：Base 16 + Face 6。官方 Shader 原始对象 PathID `687829150442288869` 已拿到，含 `_ShowPartID` 和 Metal 数据；尚未完成 Metal→GLSL 转换。
+- NPC 控制器：Base 5 状态 + EmotionFull 4 状态；活动控制器：Base 16 + Face 6。官方 Shader 原始对象 PathID `687829150442288869` 已拿到，含 `_ShowPartID` 和 Metal 数据；变体 0/1 已通过 LZ4+MTLB+AIR HASH 校验并用 `tools/decode-shader-variant.py` 生成 LLVM IR，产物在 `tools/assetmap-ios/official-v4/variants/`。尚未完成全部变体映射及 AIR→GLSL 移植。
 - `ApplyToMaterial` 明文签名和注册区 xref 已定位，但注册区不是实现本体；不要把此进展写成“官方材质函数已完整反编译”。
 - 下一阶段：完成 Shader 结构/Metal 转换；按官方 NPC 状态机整理 StandBy/Blink/FreeStyle 语义；继续从注册表定位 ApplyToMaterial 实现。不要在当前 v3.3.0 上凭感觉重改眼部轨道，官方统一渲染另走 v4 实验线。

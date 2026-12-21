@@ -41,3 +41,14 @@
 - 但 `UnityFramework` 内仍有明文 `RPG.Client.SpaceZooUtils.ApplyToMaterial` 和参数签名 `RuanMadeCakeFeatureConfig|pConfig|0;GamePlayAssetLoader|pAssetLoader|0;UnityEngine.Material|pMat|1`。ApplyToMaterial 字符串文件偏移 `0x144788f6`，定向 ADRP/ADD 交叉引用为 `0xc03dbac`；该位置属于方法注册区，不应当误称为实现函数本体。注册函数入口 `0xc03b094`，token 为 `0x63`。表项候选 `0x37a16f8` 已排除：注册函数不保存该代码指针、文件表项与写入行为冲突、候选函数不使用 pAssetLoader/pMat。当前停点是 MHY 定制元数据映射，需要匹配的解密 metadata/IL2CPP dump，或继续逆向初始化时的方法表重建，不能把该候选写成真实实现。
 - 官方 Shader PathID `687829150442288869` 已从当前块 `d51ff38b89b46cc5db6848bc7d795815.block` 导出为 `tools/assetmap-ios/official-v4/Shader-687829150442288869.dat`，大小 3266992，SHA-256 `50e5253f5c5136918608f3ec6afe683c65cfba6acdea1652e3046e6b052a2300`。对象中直接可见 `_ShowPartID`、`_ShadowThreshold`、`_OutlineWidth` 和 Metal 编译数据；普通自定义解析仍会 EndOfStream，因此使用 RawShader 保留原始字节，不宣称已完成 GLSL 转换。
 - NPC 和活动 AnimatorController 已完整导出，见 `official-animation.md`。导出工具补回 `m_Controller`，包含真实状态、过渡时长、默认状态和条件。
+
+## Metal → LLVM IR 已验证（2026-12-21）
+
+- Shader 名：`miHoYo/CRP_Character/CharacterNPCBase`；CustomEditor：`RPG.Editor.CharacterNPCBaseShaderGUI`。属性表 147 项、1 个 SubShader、5 个 Pass；126 个代码变体（17 MetalVS / 109 MetalFS）。
+- 当前 iOS 对象可按 `ShaderPlatformInfos` 表切分，用 64KiB 字典做 LZ4 解压，再从 MTLB 提取 AIR。`tools/decode-shader-variant.py` 已实现该路径，校验输出长度、`0xf00dcafe`、MTLB 长度和程序内 HASH。
+- 变体 0（vertex）：程序 31352 字节，AIR wrapper 30960 字节，SHA-256 `b0a6dc14baf1b8ac0af987abb6375f275ff1d9a597a6b67dc209a7a424f4195b`；`xcrun clang` 成功生成 LLVM IR。
+- 变体 1（fragment）：程序 32221 字节，AIR wrapper 31840 字节，SHA-256 `ddfd4b3bfd4859b88cc551ae8065d0cabaabf2077aad27c92a641ac62da513ef`；`xcrun clang` 成功生成 LLVM IR。
+- 两个 AIR 和对应 `.ll`/manifest 保存在忽略目录 `tools/assetmap-ios/official-v4/variants/`。重复命令：`python3 tools/decode-shader-variant.py tools/assetmap-ios/official-v4/Shader-687829150442288869.dat --index 0 --out-dir <新目录> --emit-ll`。
+- Shader 默认属性与材质覆盖值必须分开：默认 `_ShowPartID=0`、`_ShadowThreshold=0.55`、`_ShadowFeather=0.05`、`_OutlineWidth=0.1`、`_SpecularShininess=10`；实际猫糕材质仍以自己的 `_ShowPartID`、0.5/0.01/0.03 等参数为准。
+- 尚未完成：把 5 个 Pass/keywords 与 126 个代码变体对应起来；24 个 fragment 变体的额外校验；AIR→GLSL 语义移植和画面级验证。102 个变体已通过 LZ4/MTLB/AIR 校验，46/47 输出长度匹配但 AIR 哈希不匹配，另 22 个需要继续确认字典/块语义。
+- 当前可执行切片：选择一个已通过哈希且对应实际材质的 fragment 变体，以生成的 LLVM IR 为依据移植 GLSL；不是恢复原始 MSL/HLSL 源文本，也不宣称全 126 变体已完成。
