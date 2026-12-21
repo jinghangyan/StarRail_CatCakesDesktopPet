@@ -47,8 +47,8 @@
 - Shader 名：`miHoYo/CRP_Character/CharacterNPCBase`；CustomEditor：`RPG.Editor.CharacterNPCBaseShaderGUI`。属性表 147 项、1 个 SubShader、5 个 Pass；126 个代码变体（17 MetalVS / 109 MetalFS）。
 - 当前 iOS 对象可按 `ShaderPlatformInfos` 表切分，用 64KiB 字典做 LZ4 解压，再从 MTLB 提取 AIR。`tools/decode-shader-variant.py` 已实现该路径，校验输出长度、`0xf00dcafe`、MTLB 长度和程序内 HASH。
 - 变体 0（vertex）：程序 31352 字节，AIR wrapper 30960 字节，SHA-256 `b0a6dc14baf1b8ac0af987abb6375f275ff1d9a597a6b67dc209a7a424f4195b`；`xcrun clang` 成功生成 LLVM IR。
-- 变体 1（fragment）：程序 32221 字节，AIR wrapper 31840 字节，SHA-256 `ddfd4b3bfd4859b88cc551ae8065d0cabaabf2077aad27c92a641ac62da513ef`；`xcrun clang` 成功生成 LLVM IR。
-- 两个 AIR 和对应 `.ll`/manifest 保存在忽略目录 `tools/assetmap-ios/official-v4/variants/`。重复命令：`python3 tools/decode-shader-variant.py tools/assetmap-ios/official-v4/Shader-687829150442288869.dat --index 0 --out-dir <新目录> --emit-ll`。
+- 变体 1（同为 vertex）：程序 32221 字节，AIR wrapper 31840 字节，SHA-256 `ddfd4b3bfd4859b88cc551ae8065d0cabaabf2077aad27c92a641ac62da513ef`；`xcrun clang` 成功生成 LLVM IR。注意它不是 fragment。
+- 变体 17（首个 fragment）：AIR wrapper 51600 字节，SHA-256 `8343e9768c7f9e93ca61b4a81c6e9558b70dbb4044bf1a9a7ee7266fdeff21f3`；`xcrun clang` 成功生成 LLVM IR。变体 0/1/17 的 AIR 和对应 `.ll`/manifest 均保存在忽略目录 `tools/assetmap-ios/official-v4/variants/`。重复命令：`python3 tools/decode-shader-variant.py tools/assetmap-ios/official-v4/Shader-687829150442288869.dat --index 17 --out-dir <新目录> --emit-ll`。
 - Shader 默认属性与材质覆盖值必须分开：默认 `_ShowPartID=0`、`_ShadowThreshold=0.55`、`_ShadowFeather=0.05`、`_OutlineWidth=0.1`、`_SpecularShininess=10`；实际猫糕材质仍以自己的 `_ShowPartID`、0.5/0.01/0.03 等参数为准。
 - 尚未完成：把 5 个 Pass/keywords 与 126 个代码变体对应起来；24 个 fragment 变体的额外校验；AIR→GLSL 语义移植和画面级验证。102 个变体已通过 LZ4/MTLB/AIR 校验，46/47 输出长度匹配但 AIR 哈希不匹配，另 22 个需要继续确认字典/块语义。
 - 当前可执行切片：选择一个已通过哈希且对应实际材质的 fragment 变体，以生成的 LLVM IR 为依据移植 GLSL；不是恢复原始 MSL/HLSL 源文本，也不宣称全 126 变体已完成。
