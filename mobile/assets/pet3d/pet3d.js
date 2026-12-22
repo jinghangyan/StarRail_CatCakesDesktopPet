@@ -656,7 +656,8 @@ import { createOfficialBodyMaterial, createOfficialOutlineMaterial } from './off
       try {
         const gltf = await loadBaseModel();
         const params = await loadSkinParams();
-        const vp = (params && params[`cake${String(n).padStart(2, '0')}`]) || DEFAULT_VARIANT;
+        const vp = { ...(params && params._shared),
+          ...((params && params[`cake${String(n).padStart(2, '0')}`]) || DEFAULT_VARIANT) };
         const obj = skeletonClone(gltf.scene); // 骨架实例各自独立
         applyPartVisibility(obj, vp); // 在官方部件位掩码隐藏眼球后再生成描边/流光壳
         try {

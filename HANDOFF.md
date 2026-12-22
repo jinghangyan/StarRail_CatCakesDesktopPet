@@ -257,12 +257,13 @@ cp -R /tmp/as-win/* ~/Projects/software/cat-pet/tools/extract-catcakes/app/tools
 - `global-metadata.dat` 实测头为 `MHY\0`，不是标准 IL2CPP 格式；但 UnityFramework 里仍有明文方法/参数签名。不要再说“iOS 一定未加密”，也不要因此停下全部静态分析。
 - 官方材质、NPC/活动 AnimatorController、完整状态机和 Shader 原始对象均已导出到忽略目录 `tools/assetmap-ios/official-v4/`。状态机说明在 `tools/reference/official-animation.md`，最新渲染证据在 `tools/reference/official-rendering.md` 和 `official-shader-variants.md`。
 - NPC 控制器：Base 5 状态 + EmotionFull 4 状态；活动控制器：Base 16 + Face 6。官方 Shader 原始对象 PathID `687829150442288869` 已拿到，含 `_ShowPartID` 和 Metal 数据。5 个 Pass/126 变体已完成精确索引映射：VS0+FS4 为基础独立网格、VS100+FS104 为描边；102 个已通过 LZ4/MTLB/AIR 校验，24 个特殊变体仍未全部通过，不能宣称完整 126 变体或整个 Unity 渲染管线已恢复。
-- `ApplyToMaterial` 明文签名和注册区 xref 已定位，但注册区不是实现本体；不要把此进展写成“官方材质函数已完整反编译”。
+- `ApplyToMaterial` 明文签名和注册区 xref 已定位，但注册区不是实现本体。定向反汇编进一步确认：注册调用在 `0xc03dbf4`，token `0x63`，类型来自注册结构偏移 `0x328`；调用参数是类型/命名空间/方法名/签名等，**没有实现函数指针**。函数指针仍需解密 metadata 表或运行时转储。公开工具兼容说明也指出 `MHY\0` 通常需从 RAM 读取解密后的 metadata；当前游戏未运行，未启动新实例。不要把此进展写成“官方材质函数已完整反编译”。
 - 下一阶段：完成 Shader 结构/Metal 转换；按官方 NPC 状态机整理 StandBy/Blink/FreeStyle 语义；继续从注册表定位 ApplyToMaterial 实现。不要在当前 v3.3.0 上凭感觉重改眼部轨道，官方统一渲染另走 v4 实验线。
 
 ### v4 实验实现与验收停点（2026-12-21 晚）
 
-- `desktop/renderer/official-shader.js` 已按 FS4/VS100/FS104 的实际 IR 移植基础明暗、主贴图 G 遮罩、变体明暗色、Rim 公式和描边色。只有 `index.html?v4=1` 启用，`v3.3.0` 默认路径不变。游戏侧阴影图/环境渐变尚未接入，实验材质显式使用 `S=1`、环境 Rim 强度 0；这不是完整官方环境渲染。
+- `desktop/renderer/official-shader.js` 已按 FS4/VS100/FS104 的实际 IR 移植基础明暗、主贴图 G 遮罩、变体明暗色、Rim 公式和描边色。只有 `index.html?v4=1` 启用，正式版默认路径不变。游戏侧阴影图/环境渐变尚未接入，实验材质显式使用 `S=1`、环境 Rim 强度 0；这不是完整官方环境渲染。
+- **区域 0 官方材质已接入（2026-12-22）**：40 套材质统一 `_CustomSkinLightColor=[0.9686275,0.92549026,0.8941177]`，`_CustomSkinDarkColor` 未覆盖、Shader 默认 `[1,1,1]`，`_BrightDiffuseColor` 也未覆盖。当前猫糕无 AlphaTex 时使用这组区域 0 明暗色，不再整只乘 `_ShadowDiffuseColor`。29 只 v3/v4 对照已重跑，配件正常；另修正实验描边 `(1-outlineColorIntensity)` 被误写成直接乘强度的问题。截图：`/tmp/cat-pet-v4-region0-contact.png`、`/tmp/cat-pet-v4-region0-comparison.png`。
 - `tools/anim2clip.py` 已改为当前项目路径、按 `m_StopTime` 截齐并支持大写科学计数法。正常 3D 路径使用 `blink-official.json`、`close-eye-official.json` 和 `default-eye-official.json`（均完整 207 轨），无表情时持续写默认眼部层；旧 GLB Blink 的 0.133s/70 轨不再用于正式播放。
 - 实机验证：shader 无编译错误；29 只正视均已截图，蜂蜜骰子眼镜与薄荷提拉咪眼罩正常；Blink/CloseEye 后恢复、跳跃后恢复可渲染。v3/v4 对照显示 v4 使用官方 0.03 描边和 G 遮罩后观感有差异，需用户最终视觉验收。
 - **Blink 根因已定位并修复**：`anim2clip.py` 的数值正则原先只接受小写 `e`，把官方 `joint_face.position.x=-9.947106E-18` 截成 `-9.947106`，转换后形成约 40 个世界单位的眼部偏移。现所有数值正则支持大写 E，该值正确变为 `9.947106e-20`。完整 207 轨（含根节点）已恢复，不再过滤根节点；早期 204 轨过滤只是临时绕行，已移除。60fps 逐帧实测：0ms 睁眼、16.7~50ms 黄色半闭区域、66.7ms 闭合、150ms 完整睁眼；不再全段空白。29 只在半闭帧和闭合帧均已截图回归，蜂蜜骰子/薄荷提拉咪配件正常。官方源 Blink 是 0.15s；用户随后明确嫌闪烁过快，现按桌宠观感以 `BLINK_PLAYBACK_SCALE=3` 舒缓开闭，并在全闭姿势独立停留 `BLINK_CLOSED_HOLD=0.65s`，总周期 **1.1s**。自动 Blink 在约 0.5s 仍保持全闭，约 1.1s 后恢复 StandBy。修正后的 Blink/Default/CloseEye 已用于默认路径，Shader 仍仅在 `v4=1` 启用。

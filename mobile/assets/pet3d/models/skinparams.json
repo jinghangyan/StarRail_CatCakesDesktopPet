@@ -5,7 +5,17 @@
   "rimWidth": 0.4,
   "specularIntensity": 1.27,
   "specularShininess": 12.8,
-  "outlineWidth": 0.03
+  "outlineWidth": 0.03,
+  "skinLightColor": [
+   0.9686275,
+   0.92549026,
+   0.8941177
+  ],
+  "skinDarkColor": [
+   1.0,
+   1.0,
+   1.0
+  ]
  },
  "cake01": {
   "slot": "02",

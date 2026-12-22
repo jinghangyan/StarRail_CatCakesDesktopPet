@@ -2,8 +2,8 @@ export function createOfficialBodyMaterial(THREE, tex, vp, skinHead, skinBody) {
   return new THREE.ShaderMaterial({
     uniforms: {
       map: { value: tex },
-      shadowColor: { value: new THREE.Vector3().fromArray(vp.shadowColor) },
-      brightColor: { value: new THREE.Vector3(1, 1, 1) },
+      shadowColor: { value: new THREE.Vector3().fromArray(vp.skinDarkColor || [1, 1, 1]) },
+      brightColor: { value: new THREE.Vector3().fromArray(vp.skinLightColor || [0.9686275, 0.92549026, 0.8941177]) },
       lightDir: { value: new THREE.Vector3(0.55, 0.75, 0.5).normalize() },
       shadowThreshold: { value: vp.shadowThreshold ?? 0.5 },
       shadowFeather: { value: vp.shadowFeather ?? 0.01 },
@@ -109,7 +109,7 @@ export function createOfficialOutlineMaterial(THREE, vp, skinHead, skinBody) {
         vec3 L = normalize(vec3(0.55, 0.75, 0.5));
         float light = smoothstep(0.0, 1.0,
           clamp(dot(normalize(vViewNormal), L) * 2.6, 0.0, 1.0));
-        vec3 col = outlineColor * mix(0.75, 1.0, light) * outlineColorIntensity;
+        vec3 col = outlineColor * mix(0.75, 1.0, light) * (1.0 - outlineColorIntensity);
         gl_FragColor = vec4(col, 1.0);
       }
     `,
