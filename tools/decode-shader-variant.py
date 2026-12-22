@@ -17,6 +17,10 @@ DECOMPRESSED_LENGTHS = 0xD3FD4
 BLOB_LENGTH = 0xD41E4
 BLOB_START = 0xD41E8
 VARIANT_COUNT = 126
+VERIFIED_PROGRAM_ALIASES = {
+    40: 64, 41: 65, 48: 64, 49: 65, 50: 66, 51: 67,
+    52: 44, 53: 45, 56: 64, 57: 65, 60: 44, 61: 45,
+}
 
 
 def u32_array(data, offset, expected_count=VARIANT_COUNT):
@@ -35,6 +39,8 @@ def decompress_variant(source, index):
     blob = source[BLOB_START:BLOB_START + blob_length]
     if not 0 <= index < VARIANT_COUNT:
         raise ValueError(f'变体索引必须在 0~{VARIANT_COUNT - 1}')
+
+    index = VERIFIED_PROGRAM_ALIASES.get(index, index)
 
     lib = ctypes.CDLL('/opt/homebrew/lib/liblz4.dylib')
     decompress = lib.LZ4_decompress_safe_usingDict
@@ -92,6 +98,7 @@ def main():
         'source': str(source),
         'source_sha256': hashlib.sha256(raw).hexdigest(),
         'index': args.index,
+        'program_alias_of': VERIFIED_PROGRAM_ALIASES.get(args.index),
         'program_size': len(program),
         'air_wrapper_size': len(wrapper),
         'air_wrapper_sha256': digest.hex(),

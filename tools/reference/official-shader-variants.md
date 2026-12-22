@@ -52,7 +52,14 @@
 - FS4 确实读取 `_ShadowThreshold`、`_ShadowFeather`、`_BrightDiffuseColor`、`_ShadowDiffuseColor`；区域 0 改用 `_CustomSkinLightColor` / `_CustomSkinDarkColor`。先前“FS4 不读取这些参数”的判断是 metadata 与函数体错位造成的，已纠正。
 - `_ShowPartID`、`_HideNPCParts`、顶点色部件掩码、MainTex/AlphaTex、GBuffer 多 render target 都存在于基础路径。AIR 中可直接看到 `UnityPerMaterial`、纹理绑定和实际运算，不应只按参数名猜用途。
 
+## 特殊变体核验（2026-12-22）
+
+- 当前 **114/126** 通过 LZ4/MTLB/AIR 校验：原有 102 项，加上 12 项由完全相同的 MTLB 期望 HASH 与目标实际 AIR SHA-256 证明的程序复用。
+- `tools/decode-shader-variant.py` 的 `VERIFIED_PROGRAM_ALIASES` 记录：`40/48/56→64`、`41/49/57→65`、`50→66`、`51→67`、`52/60→44`、`53/61→45`。manifest 以 `program_alias_of` 保留证据；12 项已重新提取并逐一确认与目标 AIR 哈希一致。
+- 仍有 12 项、6 个唯一 AIR 未恢复：`38/54`、`39/55`、`42/58`、`43/59`、`46/62`、`47/63`。现有静态字典、前块/连续历史、扩容/截尾、其它程序字典和窗口变化均不能通过 HASH；46/47 的输出还会被 Clang 报 `Invalid abbrev number`。需要实际运行时 blob 解码、对应原生函数实现，或另一份有效 AIR，不能跳过校验伪造完成。
+- 哈希通过不等于每个变体都能被本机 Clang 反编译。例：65 与其复用项的 AIR 哈希一致，但二者 `--emit-ll` 均报 `Malformed block`，因此计数只声明 LZ4/MTLB/AIR 校验，不宣称 114 份 LLVM IR 全部生成。
+
 ## 当前未完成
 
-- 24 个特殊变体的额外校验；102 个已通过 LZ4/MTLB/AIR 校验，46/47 输出长度匹配但 AIR 哈希不匹配，另 22 个需继续确认字典/块语义。
+- 上述 12 项的真实解码来源，以及完整环境输入和 GBuffer 合成。
 - AIR → GLSL 是语义移植，不是恢复原始 MSL/HLSL 源文本。环境渐变图、场景阴影图与完整 GBuffer 合成需要桌宠侧显式提供输入；未提供时必须标注为受控简化，不能宣称完整官方渲染系统已还原。
