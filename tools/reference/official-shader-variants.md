@@ -57,6 +57,7 @@
 - 当前 **114/126** 通过 LZ4/MTLB/AIR 校验：原有 102 项，加上 12 项由完全相同的 MTLB 期望 HASH 与目标实际 AIR SHA-256 证明的程序复用。
 - `tools/decode-shader-variant.py` 的 `VERIFIED_PROGRAM_ALIASES` 记录：`40/48/56→64`、`41/49/57→65`、`50→66`、`51→67`、`52/60→44`、`53/61→45`。manifest 以 `program_alias_of` 保留证据；12 项已重新提取并逐一确认与目标 AIR 哈希一致。
 - 仍有 12 项、6 个唯一 AIR 未恢复：`38/54`、`39/55`、`42/58`、`43/59`、`46/62`、`47/63`。现有静态字典、前块/连续历史、扩容/截尾、其它程序字典和窗口变化均不能通过 HASH；46/47 的输出还会被 Clang 报 `Invalid abbrev number`。需要实际运行时 blob 解码、对应原生函数实现，或另一份有效 AIR，不能跳过校验伪造完成。
+- 原生路径定向检查：`m_CompressDictionary` 的读取 xref 为 `0x10b4ee8c`、`0x10b56880`，`m_CompressedCodeBlob` 为 `0x10b4f188`、`0x10b56a38`。这些位置属于序列化字段读取，不是 AIR 解压实现。直接解析 LC_SYMTAB 未发现 LZ4 导出符号，相关名称字符串也没有可用的 ADRP/ADD xref；目前无法据此闭合后续加载实现。
 - 哈希通过不等于每个变体都能被本机 Clang 反编译。例：65 与其复用项的 AIR 哈希一致，但二者 `--emit-ll` 均报 `Malformed block`，因此计数只声明 LZ4/MTLB/AIR 校验，不宣称 114 份 LLVM IR 全部生成。
 
 ## 当前未完成
